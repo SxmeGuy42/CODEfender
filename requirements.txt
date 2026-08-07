@@ -1,0 +1,21 @@
+# CODEfender - Python Dependencies
+
+# Web Framework - GRADIO (jednodušší a stabilnější než Chainlit)
+gradio>=4.0.0
+
+# LLM & AI Framework
+langchain>=0.1.0
+langgraph>=0.0.20
+langchain-anthropic>=0.1.0
+langchain-openai>=0.0.5
+
+# Security Analysis Tools
+bandit>=1.7.5
+semgrep>=1.45.0
+
+# Utilities
+requests>=2.31.0
+
+# Password Hashing (pro testovací příklady)
+bcrypt>=4.1.0
+

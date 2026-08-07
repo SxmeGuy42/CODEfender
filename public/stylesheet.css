@@ -1,0 +1,160 @@
+/* CODEfender - Vlastní CSS styly */
+
+/* Globální fonty */
+body {
+    font-family: 'Inter', 'Segoe UI', 'Roboto', sans-serif;
+}
+
+/* Hlavička aplikace */
+.header {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    padding: 1rem;
+    border-radius: 8px;
+    margin-bottom: 1rem;
+}
+
+/* Chatovací bubliny */
+.message {
+    border-radius: 12px;
+    padding: 1rem;
+    margin: 0.5rem 0;
+}
+
+.message.user {
+    background-color: #2C2C2C;
+    border-left: 4px solid #4ECDC4;
+}
+
+.message.assistant {
+    background-color: #1A1A1A;
+    border-left: 4px solid #FF6B6B;
+}
+
+/* Zvýraznění tabulek */
+table {
+    border-collapse: collapse;
+    width: 100%;
+    margin: 1rem 0;
+    font-size: 0.9rem;
+}
+
+table thead {
+    background-color: #2C2C2C;
+}
+
+table th {
+    padding: 0.75rem;
+    text-align: left;
+    border-bottom: 2px solid #FF6B6B;
+}
+
+table td {
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid #333;
+}
+
+table tr:hover {
+    background-color: #252525;
+}
+
+/* Bezpečnostní emoji a ikony */
+.severity-critical {
+    color: #FF6B6B;
+    font-weight: bold;
+}
+
+.severity-high {
+    color: #FFA94D;
+    font-weight: bold;
+}
+
+.severity-medium {
+    color: #FFD43B;
+    font-weight: bold;
+}
+
+.severity-low {
+    color: #51CF66;
+    font-weight: bold;
+}
+
+/* Zvýraznění kódu */
+code {
+    background-color: #2C2C2C;
+    padding: 0.2rem 0.4rem;
+    border-radius: 4px;
+    font-family: 'Fira Code', 'Courier New', monospace;
+    font-size: 0.9em;
+}
+
+pre {
+    background-color: #1A1A1A;
+    padding: 1rem;
+    border-radius: 8px;
+    border-left: 4px solid #4ECDC4;
+    overflow-x: auto;
+}
+
+pre code {
+    background-color: transparent;
+    padding: 0;
+}
+
+/* Tlačítka pro upload */
+.upload-button {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    border: none;
+    padding: 0.75rem 1.5rem;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: 600;
+    transition: all 0.3s ease;
+}
+
+.upload-button:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+}
+
+/* Animace načítání */
+.loading {
+    display: inline-block;
+    animation: pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes pulse {
+    0%, 100% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0.5;
+    }
+}
+
+/* Upozornění a boxy */
+.alert {
+    padding: 1rem;
+    border-radius: 8px;
+    margin: 1rem 0;
+}
+
+.alert-warning {
+    background-color: rgba(255, 212, 59, 0.1);
+    border-left: 4px solid #FFD43B;
+}
+
+.alert-error {
+    background-color: rgba(255, 107, 107, 0.1);
+    border-left: 4px solid #FF6B6B;
+}
+
+.alert-success {
+    background-color: rgba(81, 207, 102, 0.1);
+    border-left: 4px solid #51CF66;
+}
+
+.alert-info {
+    background-color: rgba(78, 205, 196, 0.1);
+    border-left: 4px solid #4ECDC4;
+}
