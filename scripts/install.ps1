@@ -4,6 +4,9 @@
 Write-Host "📦 CODEfender - Instalace závislostí" -ForegroundColor Cyan
 Write-Host ""
 
+# Přejdi do hlavního adresáře projektu
+Set-Location (Split-Path $PSScriptRoot -Parent)
+
 # Kontrola Python
 Write-Host "🔍 Kontroluji Python..." -ForegroundColor Gray
 $pythonVersion = py --version 2>&1
@@ -29,5 +32,5 @@ Write-Host "✅ Instalace dokončena!" -ForegroundColor Green
 Write-Host ""
 Write-Host "Další kroky:" -ForegroundColor Cyan
 Write-Host "1. Edituj agent/graph.py a vlož svůj API klíč" -ForegroundColor White
-Write-Host "2. Spusť: .\run-server.ps1" -ForegroundColor White
+Write-Host "2. Spusť: .\scripts\run-server.ps1" -ForegroundColor White
 Write-Host ""

@@ -1,10 +1,12 @@
 """
 LLM-based kontextová analýza bezpečnostních nálezů.
 Používá LLM k interpretaci výstupů SAST nástrojů a hledání dalších problémů.
+Řídí se steering files z .kiro/steering/.
 """
 
 from typing import List, Optional
 from ..state import SecurityFinding
+from ..steering_loader import build_system_prompt, get_steering_content
 
 
 def create_analysis_prompt(
@@ -15,56 +17,56 @@ def create_analysis_prompt(
 ) -> str:
     """
     Vytvoří prompt pro LLM analýzu kódu podle steering files.
+    Načte instrukce z workflow-postup.md, vulnerabilities-db.md a behaviour-persona.md.
     """
     
+    # Načtení system promptu ze steering files
+    system_prompt = build_system_prompt()
+    
+    # Shrnutí nálezů ze statických nástrojů
     findings_summary = ""
     if static_findings:
         findings_summary = "\n### Nálezy ze statických nástrojů:\n"
         for finding in static_findings[:10]:  # Omezit na prvních 10
             findings_summary += f"- [{finding.severity.upper()}] {finding.vulnerability_type} na řádku {finding.line_number}: {finding.description}\n"
     
-    prompt = f"""Analyzuj tento kód z hlediska bezpečnosti podle následujícího postupu:
+    # Sestavení kompletního promptu
+    prompt = f"""{system_prompt}
 
-**Soubor:** {file_name}
-**Jazyk:** {language}
+---
 
-**Kód k analýze:**
+# SOUBOR K ANALÝZE
+
+**Název souboru:** {file_name}
+**Programovací jazyk:** {language}
+
+**Kód:**
 ```{language}
 {file_content}
 ```
 
 {findings_summary}
 
-**Tvůj úkol:**
+---
 
-1. **Identifikuj kontext:** Urči typ souboru (API endpoint, databázová vrstva, frontend komponenta atd.)
+# INSTRUKCE PRO TUTO ANALÝZU
 
-2. **Mapuj vstupy a výstupy:** Najdi všechny body, kde kód přijímá vnější vstup (uživatelský vstup, API request, čtení souboru, DB dotaz).
+1. Postupuj přesně podle kroků definovaných v sekci "POSTUP ANALÝZY"
+2. Při identifikaci zranitelností používej znalostní bázi ze sekce "ZNALOSTNÍ BÁZE"
+3. Pokud najdeš nové problémy (které statické nástroje nezachytily), uveď je ve formátu:
 
-3. **Kontroluj kritické bezpečnostní kategorie v tomto pořadí:**
-   - Injekční útoky (SQL injection, command injection, XSS)
-   - Autentizace a autorizace (chybějící kontrola přístupu, slabé hashování)
-   - Práce s citlivými daty (hardcoded secrets, nezašifrovaný přenos)
-   - Chyby s pamětí (buffer overflow pro C/C++)
-   - Chyby ve zpracování výjimek
-   - Zranitelné závislosti
-   - Ostatní bezpečnostní problémy
-
-4. **Ověř nálezy:** Ke každému problému urči míru jistoty (vysoká/střední/nízká).
-
-5. **Pokud najdeš nové problémy kromě těch ze statických nástrojů**, uveď je ve formátu:
    - SEVERITY: [critical/high/medium/low/potential]
-   - TYPE: [název typu zranitelnosti]
-   - LINE: [číslo řádku nebo rozsah]
-   - DESCRIPTION: [stručný popis problému]
-   - RECOMMENDATION: [jak opravit]
+   - TYPE: [název typu zranitelnosti z databáze]
+   - LINE: [číslo řádku]
+   - DESCRIPTION: [stručný technický popis]
+   - RECOMMENDATION: [konkrétní řešení podle databáze]
    - CONFIDENCE: [high/medium/low]
 
-**DŮLEŽITÉ:**
-- Pokud kód neobsahuje žádné bezpečnostní problémy, jasně to řekni.
-- NIKDY si nevymýšlej problémy, které v kódu nejsou.
-- Pokud si nejsi jistý, označ nález jako "potential" s confidence "low".
-- Neopisuj nálezy ze statických nástrojů - zaměř se na kontextovou analýzu a problémy, které nástroje nezachytí.
+4. **Pokud kód neobsahuje žádné nové problémy kromě těch ze statických nástrojů**, napiš: "Žádné další problémy nebyly nalezeny."
+
+5. **NIKDY si nevymýšlej zranitelnosti**, které v kódu nejsou.
+
+Nyní proveď analýzu.
 """
     
     return prompt

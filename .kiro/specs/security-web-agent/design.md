@@ -7,24 +7,24 @@ Chování agenta (pravidla, znalostní báze, formát výstupu) je řízeno soub
 v `.kiro/steering/` – tento dokument je pouze o tom, JAK jsou tato pravidla
 technicky propojena s aplikací, nepřepisuje jejich obsah.
 
-Aplikace kombinuje Chainlit UI pro uživatelské rozhraní s LangGraph agentem pro orchestraci analýzy. Agent integruje statické analytické nástroje (SAST) s LLM interpretací, aby poskytl komplexní bezpečnostní analýzu kódu v pěti podporovaných jazycích (Python, PHP, JavaScript/TypeScript, C++, SQL).
+Aplikace kombinuje Gradio UI pro uživatelské rozhraní s LangGraph agentem pro orchestraci analýzy. Agent integruje statické analytické nástroje (SAST) s LLM interpretací, aby poskytl komplexní bezpečnostní analýzu kódu v pěti podporovaných jazycích (Python, PHP, JavaScript/TypeScript, C++, SQL).
 
 ## Architecture
 
 ### Architectural Diagram
 
 ```
-┌─────────────────┐        upload/text         ┌──────────────────────┐
-│  Chainlit UI   │ ───────────────────▶ │  LangGraph Agent    │
-│  (app.py)      │ ◀─────────────────── │  (agent/graph.py)   │
-└─────────────────┘       stream response      └──────────┬───────────┘
+┌─────────────────┐        upload file          ┌──────────────────────┐
+│   Gradio UI    │ ───────────────────▶ │  LangGraph Agent    │
+│ (app_gradio.py)│ ◀─────────────────── │  (agent/graph.py)   │
+└─────────────────┘        return report        └──────────┬───────────┘
                                                           │
                                    ┌──────────────────────┼──────────────────────┐
                                    ▼                      ▼                      ▼
                          ┌──────────────────┐   ┌──────────────────┐   ┌──────────────────┐
-                         │static_analysis.py│   │  llm_review.py   │   │steering context  │
-                         │(Bandit, Semgrep, │   │ (volání LLM API  │   │(.kiro/steering/*)│
-                         │ ESLint, Cppcheck)│   │Claude/GPT/Ollama)│   │načteno do promptu│
+                         │static_analysis.py│   │  llm_review.py   │   │steering_loader.py│
+                         │(Bandit, Semgrep, │   │ (volání LLM API  │   │  (načte steering │
+                         │ ESLint, Cppcheck)│   │Claude/GPT)       │   │  files do promptu)│
                          └──────────────────┘   └──────────────────┘   └──────────────────┘
 ```
 
@@ -32,51 +32,57 @@ Aplikace kombinuje Chainlit UI pro uživatelské rozhraní s LangGraph agentem p
 
 1. **Separation of Concerns**: Steering files v `.kiro/steering/` definují chování agenta (pravidla, znalostní báze, formát výstupu), zatímco aplikační kód implementuje technickou orchestraci.
 
-2. **LangGraph State Machine**: Agent používá stavový graf se třemi uzly (`detect_language` → `run_static_tools` → `llm_interpret_and_format`) pro deterministické zpracování.
+2. **LangGraph State Machine**: Agent používá stavový graf se čtyřmi uzly (`identify_context` → `static_analysis` → `llm_review` → `generate_report`) pro deterministické zpracování.
 
 3. **Hybrid Analysis**: Kombinace statických analytických nástrojů s LLM interpretací pro vyvážení přesnosti a pokrytí.
 
-4. **Streaming UI**: Chainlit umožňuje real-time streaming odpovědí z LLM pro lepší uživatelskou zkušenost.
+4. **Gradio Tabs UI**: Záložkové rozhraní pro oddělení analýzy, vysvětlení nálezů a informací o aplikaci.
 
 ### Data Flow
 
-1. Uživatel nahraje soubor → Chainlit uloží obsah do dočasné proměnné session
-2. `detect_language` uzel identifikuje jazyk (podle přípony a obsahu)
-3. `run_static_tools` uzel spustí odpovídající SAST nástroje z `tech.md`
-4. `llm_interpret_and_format` uzel spojí výstup nástrojů s LLM analýzou a naformátuje report podle `output-format.md`
-5. Chainlit report zobrazí uživateli; pokud je nález nejistý, agent se doptá (`behaviour-persona.md`) před finálním závěrem
-6. Na explicitní žádost uživatele agent vygeneruje opravený kód (případ C v `output-format.md`)
+1. Uživatel nahraje soubor → Gradio uloží obsah a předá agentovi
+2. `identify_context` uzel identifikuje jazyk (podle přípony a obsahu)
+3. `static_analysis` uzel spustí odpovídající SAST nástroje z `tech.md`
+4. `llm_review` uzel spojí výstup nástrojů s LLM analýzou podle steering files
+5. `generate_report` uzel naformátuje finální report podle `output-format.md`
+6. Gradio zobrazí report uživateli
+7. Uživatel může zadat ID nálezu v druhé záložce pro detailní vysvětlení
+8. Na explicitní žádost (potvrzení) agent vygeneruje opravený kód
 
 ## Components and Interfaces
 
-### 1. Chainlit UI Component (`app.py`)
+### 1. Gradio UI Component (`app_gradio.py`)
 
 **Responsibilities:**
-* Zajišťuje chat rozhraní, upload souboru (`cl.AskFileMessage`), streamování odpovědi a dropdown pro výběr LLM modelu
-* Při startu session (`@cl.on_chat_start`) vypíše uvítací zprávu podle pravidel v `behaviour-persona.md`
-* Předává obsah nahraného souboru/textu do LangGraph agenta a streamuje zpět odpověď
+* Zajišťuje záložkové rozhraní s File upload komponentou, zobrazením výsledků a možností vysvětlení nálezů
+* Při spuštění zobrazí uvítací zprávu podle pravidel v `behaviour-persona.md`
+* Předává obsah nahraného souboru do LangGraph agenta a zobrazuje report
+* Umožňuje vysvětlení konkrétního nálezu podle ID
 
 **Interfaces:**
-* Input: Soubor nebo text od uživatele, výběr LLM modelu z dropdown
-* Output: Streamovaná odpověď z agenta, chybové zprávy
+* Input: Soubor od uživatele, ID nálezu pro vysvětlení
+* Output: Strukturovaný report, detailní vysvětlení nálezu, chybové zprávy
 
-### 2. LangGraph Agent Component (`agent/graph.py`, `agent/state.py`)
+### 2. LangGraph Agent Component (`agent/graph.py`, `agent/state.py`, `agent/steering_loader.py`)
 
 **Responsibilities:**
-* Stavový graf se třemi hlavními uzly: `detect_language` → `run_static_tools` → `llm_interpret_and_format`
-* Do promptu při inicializaci vkládá obsah steering souborů jako systémový kontext (product.md, tech.md, workflow-postup.md, vulnerabilities-db.md, behaviour-persona.md, output-format.md)
-* Stav (`state.py`) uchovává: nahraný kód, jazyk, výsledky SAST nástrojů, seznam nálezů, historii konverzace pro doptávání
+* Stavový graf se čtyřmi hlavními uzly: `identify_context` → `static_analysis` → `llm_review` → `generate_report`
+* `steering_loader.py` načítá obsah všech steering files a sestavuje system prompt pro LLM
+* Stav (`state.py`) uchovává: nahraný kód, jazyk, výsledky SAST nástrojů, seznam nálezů
+* `generate_report` node formátuje výstup přesně podle `output-format.md`
 
 **Interfaces:**
-* Input: Kód k analýze, kontext session (vybraný model, historie)
-* Output: Strukturovaný report nálezů, případně doptávací otázky
+* Input: Kód k analýze, název souboru
+* Output: Strukturovaný report nálezů, seznam nálezů pro detailní vysvětlení
 
 **State Schema:**
-* `code`: String – nahraný zdrojový kód
+* `file_content`: String – nahraný zdrojový kód
+* `file_name`: String – název souboru
 * `language`: String – detekovaný programovací jazyk
-* `static_results`: JSON – výsledky SAST nástrojů
-* `findings`: List – seznam bezpečnostních nálezů
-* `conversation_history`: List – historie zpráv pro doptávání
+* `static_analysis_findings`: List – nálezy ze SAST nástrojů
+* `llm_review_findings`: List – nálezy z LLM analýzy
+* `all_findings`: List – konsolidovaný seznam všech nálezů
+* `report`: String – finální formátovaný report
 
 ### 3. Tools Component (`agent/tools/`)
 
@@ -93,21 +99,24 @@ Aplikace kombinuje Chainlit UI pro uživatelské rozhraní s LangGraph agentem p
 **3.2 LLM Review Tool (`llm_review.py`)**
 
 **Responsibilities:**
+* Načte system prompt ze steering files pomocí `steering_loader.py`
 * Sestaví finální prompt (steering kontext + výsledky statické analýzy + kód)
-* Zavolá vybraný LLM model (Claude/GPT/Ollama)
+* Zavolá vybraný LLM model (Claude nebo GPT)
 
 **Interfaces:**
-* Input: Kód, výsledky SAST, steering kontext, vybraný model
-* Output: Interpretovaný report nálezů
+* Input: Kód, výsledky SAST, detekovaný jazyk
+* Output: LLM response s nalezenými zranitelnostmi ve strukturovaném formátu
 
 ### 4. Configuration Component
 
-**Model Configuration (`.env`)**
-* Proměnná prostředí obsahuje API klíče (Anthropic, OpenAI) a případně adresu lokálního Ollama serveru
-* V UI dropdown (`cl.ChatSettings`) umožňuje přepnutí mezi modely bez restartu aplikace; volba se uloží do session state
+**Model Configuration (`agent/graph.py`)**
+* Konstanty `ANTHROPIC_API_KEY` a `OPENAI_API_KEY` definují API klíče přímo v kódu
+* Funkce `create_llm()` vybírá model podle toho, který klíč je vyplněn
+* Pro změnu modelu je potřeba editovat `graph.py`
 
-**UI Configuration (`.chainlit/config.toml`, `public/theme.json`, `public/stylesheet.css`)**
-* Definuje název aplikace, tmavé téma jako výchozí, barevnou paletu a volitelně vlastní CSS pro bubliny zpráv a fonty
+**UI Configuration (Gradio Themes)**
+* Použití výchozího Gradio tématu s možností customizace přes `theme` parameter
+* Port 8080 definovaný v `demo.launch(server_port=8080)`
 
 ## Data Models
 

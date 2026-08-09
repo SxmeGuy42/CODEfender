@@ -27,17 +27,18 @@ inclusion: always
 
 #### **Webové rozhraní (frontend)**
 
-* **Chainlit** – lokálně hostovaná webová aplikace s chatovým rozhraním a podporou uploadu souborů (`cl.AskFileMessage`, `spontaneous\\\_file\\\_upload`).
-* **`.chainlit/config.toml`** – konfigurace vzhledu (název aplikace, výchozí téma, barvy).
-* **`public/theme.json` a vlastní CSS** – pokročilá úprava vzhledu (fonty, odstíny, styl chatových bublin).
-* Aplikace běží lokálně příkazem `chainlit run app.py -w` na `localhost`.
+* **Gradio** – lokálně hostovaná webová aplikace s záložkovým rozhraním a podporou uploadu souborů.
+* **`app_gradio.py`** – vstupní bod aplikace s definicí UI (záložky pro analýzu a vysvětlení nálezů).
+* **Gradio Blocks API** – použito pro tvorbu vlastního layoutu s komponenty (File, Textbox, Markdown, Button).
+* Aplikace běží lokálně příkazem `python app_gradio.py` na `localhost:8080`.
 
 
 
 #### **LLM / model**
 
-* Volitelný přístup k modelu přes API: **Anthropic Claude**, **OpenAI GPT**, případně lokální model přes **Ollama**.
-* Model musí být možné měnit bez zásahu do kódu agenta (např. přes konfigurační proměnnou / dropdown v UI).
+* Volitelný přístup k modelu přes API: **Anthropic Claude**, **OpenAI GPT**.
+* API klíč se konfiguruje přímo v souboru `agent/graph.py` (konstanty `ANTHROPIC_API_KEY` nebo `OPENAI_API_KEY`).
+* Model je možné změnit editací `create_llm()` funkce v `agent/graph.py`.
 
 
 
@@ -61,7 +62,7 @@ inclusion: always
 #### **Instalace závislostí (orientační)**
 
 ```bash
-pip install chainlit langchain langgraph python-dotenv bandit semgrep
+pip install gradio langchain langgraph python-dotenv bandit semgrep langchain-anthropic langchain-openai
 npm install --save-dev eslint eslint-plugin-security eslint-plugin-no-secrets
 # Cppcheck a Flawfinder instalovat jako systémový balíček nebo přes správce balíčků
 ```

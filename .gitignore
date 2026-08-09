@@ -46,9 +46,13 @@ yarn-error.log*
 package-lock.json
 yarn.lock
 
-# Chainlit
-.chainlit/
-.files/
+# Gradio cache
+gradio_cached_examples/
+flagged/
+
+# Chainlit (odstraněno - nepoužíváme)
+# .chainlit/
+# .files/
 
 # Test Results & Logs
 results/*.csv

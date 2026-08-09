@@ -111,8 +111,8 @@ graph TD
 **Cíl:** Připravit projektovou strukturu, závislosti a konfigurační soubory.
 
 * [ ] **1.1** Inicializovat repozitář, vytvořit `.gitignore` (`.env`, `__pycache__`, `node_modules`, `results/*.csv`).
-* [ ] **1.2** Vytvořit `requirements.txt` (chainlit, langchain, langgraph, python-dotenv, bandit, semgrep) a `package.json` (eslint + pluginy).
-* [ ] **1.3** Vytvořit `.env.example` se šablonou proměnných (ANTHROPIC_API_KEY, OPENAI_API_KEY, OLLAMA_HOST).
+* [ ] **1.2** Vytvořit `requirements.txt` (gradio, langchain, langgraph, langchain-anthropic, langchain-openai, python-dotenv, bandit, semgrep) a `package.json` (eslint + pluginy).
+* [ ] **1.3** Vytvořit konfigurace API klíčů v `agent/graph.py` (konstanty pro ANTHROPIC_API_KEY a OPENAI_API_KEY).
 * [ ] **1.4** Ověřit, že `.kiro/steering/` obsahuje všech 7 hotových souborů (product, tech, structure, vulnerabilities-db, workflow-postup, behaviour-persona, output-format) – needitovat je, pouze referencovat.
 
 ---
@@ -130,24 +130,24 @@ graph TD
 
 ---
 
-### 3. Chainlit UI
+### 3. Gradio UI
 
-**Cíl:** Vytvořit uživatelské rozhraní pro upload kódu, zobrazení analýzy a interakci s agentem.
+**Cíl:** Vytvořit uživatelské rozhraní pro upload kódu, zobrazení analýzy a vysvětlení nálezů.
 
-* [ ] **3.1** Vytvořit `app.py` se `@cl.on_chat_start` (uvítací zpráva, upload prompt) a `@cl.on_message` (zpracování textu/souboru).
-* [ ] **3.2** Implementovat streamování odpovědi agenta do chatu.
-* [ ] **3.3** Implementovat `cl.ChatSettings` dropdown pro výběr LLM modelu (Claude / GPT / Ollama).
+* [ ] **3.1** Vytvořit `app_gradio.py` s Gradio Blocks API a záložkami (Analýza souboru, Vysvětlení nálezu, O aplikaci).
+* [ ] **3.2** Implementovat funkci `analyze_file_content()` pro zpracování nahraného souboru a volání agenta.
+* [ ] **3.3** Implementovat funkci `explain_finding()` pro detailní vysvětlení konkrétního nálezu podle ID.
 * [ ] **3.4** Ošetřit nepodporované typy souborů a příliš velké soubory (chybová zpráva bez spuštění analýzy).
 
 ---
 
-### 4. Vzhled aplikace
+### 4. Vzhled a konfigurace
 
-**Cíl:** Nakonfigurovat vizuální styl aplikace (tmavé téma, barvy, fonty).
+**Cíl:** Nastavit vzhled a konfiguraci aplikace.
 
-* [ ] **4.1** Vytvořit `.chainlit/config.toml` (název appky, výchozí tmavé téma).
-* [ ] **4.2** Vytvořit `public/theme.json` s barevnou paletou pro light/dark.
-* [ ] **4.3** (Volitelné) Vytvořit `public/stylesheet.css` pro vlastní styl bublina fontů, napojit přes `custom_css` v `config.toml`.
+* [ ] **4.1** Nastavit Gradio téma v `app_gradio.py` (výchozí soft theme).
+* [ ] **4.2** Nakonfigurovat port 8080 a localhost v `demo.launch()`.
+* [ ] **4.3** (Volitelné) Customize Gradio téma přes `theme` parameter pro specifický barevný vzhled.
 
 ---
 

@@ -37,9 +37,8 @@ http://localhost:8000
 
 nebo
 
-1. **Stiskni `Ctrl+Shift+P`**
-2. Napiš: `Tasks: Run Task`
-3. Vyber: `Run CODEfender Server`
+1. V terminálu spusť: `.\run-server.ps1`
+2. Otevři: http://localhost:8080
 
 ---
 

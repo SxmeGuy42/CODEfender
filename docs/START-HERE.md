@@ -5,12 +5,12 @@
 Otevři terminál v Kiro (`Ctrl + `` ` ) a spusť:
 
 ```powershell
-.\install.ps1
+.\scripts\install.ps1
 ```
 
 **Nebo manuálně:**
 ```powershell
-py -m pip install chainlit langchain langgraph langchain-anthropic langchain-openai bandit semgrep requests bcrypt
+py -m pip install gradio langchain langgraph langchain-anthropic langchain-openai bandit semgrep requests bcrypt
 npm install
 ```
 
@@ -32,16 +32,16 @@ ANTHROPIC_API_KEY = "sk-ant-tvůj-klíč-zde"
 
 ---
 
-## Krok 3: Spusť server
+## 2. Spusť server
 
 ### Varianta A: PowerShell skript (doporučeno)
 ```powershell
-.\run-server.ps1
+.\scripts\run-server.ps1
 ```
 
 ### Varianta B: Přímo přes Python
 ```powershell
-py -m chainlit run app.py -w
+py app_gradio.py
 ```
 
 ### Varianta C: Přes Kiro F5
@@ -52,7 +52,7 @@ py -m chainlit run app.py -w
 
 ## Krok 4: Použij aplikaci
 
-Otevře se http://localhost:8000
+Otevře se http://localhost:8080
 
 1. Nahraj soubor s kódem (📎 tlačítko)
 2. Agent provede analýzu
@@ -67,9 +67,9 @@ Otevře se http://localhost:8000
 - Nainstaluj Python: https://www.python.org/downloads/
 - Při instalaci zaškrtni "Add Python to PATH"
 
-### "chainlit: command not found"
-- Spusť: `.\install.ps1`
-- Nebo: `py -m pip install chainlit`
+### "No module named gradio"
+- Spusť: `.\scripts\install.ps1`
+- Nebo: `py -m pip install gradio`
 
 ### "API klíč není nastaven"
 - Edituj `agent/graph.py` a vlož svůj klíč na řádek ~20

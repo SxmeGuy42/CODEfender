@@ -2,21 +2,20 @@
 
 ## Introduction
 
-Tento dokument definuje požadavky na webovou aplikaci (Chainlit UI + LangGraph agent), která uživateli umožní nahrát zdrojový kód a nechat ho analyzovat na bezpečnostní slabiny. Chování samotného agenta (co a jak kontroluje, jak komunikuje, jaký má výstup) je definováno v `.kiro/steering/` a tento spec se na tyto soubory pouze odkazuje, nepřepisuje je.
+Tento dokument definuje požadavky na webovou aplikaci (Gradio UI + LangGraph agent), která uživateli umožní nahrát zdrojový kód a nechat ho analyzovat na bezpečnostní slabiny. Chování samotného agenta (co a jak kontroluje, jak komunikuje, jaký má výstup) je definováno v `.kiro/steering/` a tento spec se na tyto soubory pouze odkazuje, nepřepisuje je.
 
 ## Requirements
 
 ### **User Story 1 – Nahrání kódu**
 
-**Jako** uživatel **chci** nahrát soubor s kódem nebo vložit kód jako text
+**Jako** uživatel **chci** nahrát soubor s kódem
 **abych** ho mohl nechat zkontrolovat na bezpečnostní chyby.
 
 **Akceptační kritéria (EARS):**
 
-* WHEN uživatel otevře aplikaci, THE SYSTEM SHALL zobrazit chatové rozhraní s možností nahrát soubor nebo napsat zprávu.
+* WHEN uživatel otevře aplikaci, THE SYSTEM SHALL zobrazit webové rozhraní se záložkami pro analýzu a vysvětlení nálezů.
 * WHEN uživatel nahraje soubor s podporovanou příponou (.py, .php, .js, .ts, .cpp, .c, .sql), THE SYSTEM SHALL soubor přijmout a zahájit analýzu.
 * IF uživatel nahraje nepodporovaný typ souboru, THEN THE SYSTEM SHALL uživatele informovat a nepokračovat v analýze.
-* WHEN uživatel vloží kód přímo jako text do chatu, THE SYSTEM SHALL ho zpracovat stejným způsobem jako nahraný soubor.
 
 
 
@@ -29,7 +28,7 @@ definovaného postupu a znalostní báze **abych** dostal relevantní nálezy.
 
 * WHEN je soubor přijat, THE SYSTEM SHALL postupovat podle `workflow-postup.md` a `vulnerabilities-db.md`.
 * THE SYSTEM SHALL pro podporované jazyky (Python, PHP, JavaScript, C++, SQL) spustit relevantní statické analytické nástroje definované v `tech.md` a výsledek předat LLM k interpretaci.
-* WHEN analýza běží, THE SYSTEM SHALL zobrazit uživateli indikaci probíhajícího zpracování (streaming/loading stav).
+* WHEN analýza běží, THE SYSTEM SHALL zobrazit uživateli indikaci probíhajícího zpracování (loading stav).
 
 
 
@@ -45,15 +44,16 @@ pochopil závažnost a umístění problémů.
 
 
 
-### **User Story 4 – Doptávání a kontext**
+### **User Story 4 – Vysvětlení nálezu**
 
-**Jako** uživatel **chci**, aby se mě agent doptal, pokud je nález nejasný
-**abych** mohl upřesnit kontext a snížit počet falešných poplachů.
+**Jako** uživatel **chci** moci požádat o detailní vysvětlení konkrétního nálezu
+**abych** lépe pochopil problém a způsob řešení.
 
 **Akceptační kritéria:**
 
-* WHEN je nález klasifikován s nízkou jistotou, THE SYSTEM SHALL uživatele doptat podle pravidel v `behaviour-persona.md`.
-* THE SYSTEM SHALL pokládat maximálně jednu doplňující otázku najednou.
+* THE SYSTEM SHALL v reportu nabídnout možnost zadat ID nálezu pro detailní vysvětlení.
+* WHEN uživatel zadá ID nálezu, THE SYSTEM SHALL zobrazit rozšířené vysvětlení typu zranitelnosti a postupu řešení.
+* THE SYSTEM SHALL vysvětlení poskytovat v souladu s pravidly z `behaviour-persona.md` (technicky, srozumitelně).
 
 
 
@@ -65,30 +65,20 @@ mohl problém rovnou vyřešit.
 **Akceptační kritéria:**
 
 * THE SYSTEM SHALL NEVER automaticky generovat opravený kód bez explicitního požadavku uživatele.
-* WHEN uživatel o opravu požádá, THE SYSTEM SHALL vrátit opravený kód ve formátu definovaném v `output-format.md`, případ C (changelog + kód).
+* WHEN uživatel o opravu požádá (například tlačítkem nebo potvrzením), THE SYSTEM SHALL vrátit opravený kód.
+* Opravený kód MUSÍ být čitelný a obsahovat vysvětlení provedených změn.
 
 
 
-### **User Story 6 – Volba LLM modelu**
+### **User Story 6 – Vzhled aplikace**
 
-**Jako** uživatel **chci** mít možnost změnit použitý LLM model **abych**
-mohl porovnat výsledky různých modelů (např. Claude vs. GPT).
-
-**Akceptační kritéria:**
-
-* THE SYSTEM SHALL nabídnout v UI výběr modelu z předdefinovaného seznamu.
-* WHEN uživatel změní model, THE SYSTEM SHALL použít nově vybraný model pro všechny následující zprávy v dané konverzaci.
-
-
-
-### **User Story 7 – Vzhled aplikace**
-
-**Jako** uživatel **chci** mít appku s přehledným, tmavým vzhledem podobným
-ChatGPT **abych** se v ní rychle orientoval.
+**Jako** uživatel **chci** mít appku s přehledným rozhraním
+**abych** se v ní rychle orientoval.
 
 **Akceptační kritéria:**
 
-* THE SYSTEM SHALL použít konfiguraci vzhledu definovanou v `.chainlit/config.toml` a `public/theme.json`.
+* THE SYSTEM SHALL použít Gradio framework s čistým, moderním vzhledem.
+* THE SYSTEM SHALL nabídnout záložkové rozhraní (Analýza souboru / Vysvětlení nálezu / O aplikaci).
 * THE SYSTEM SHALL běžet lokálně bez závislosti na cloudovém nasazení.
 
 
@@ -106,9 +96,8 @@ ChatGPT **abych** se v ní rychle orientoval.
 ## Glossary
 
 * **LLM** – Large Language Model (velký jazykový model, např. Claude, GPT)
-* **Chainlit UI** – Framework pro vytváření chatového rozhraní pro LLM aplikace
+* **Gradio** – Framework pro vytváření webových UI pro ML aplikace
 * **LangGraph** – Framework pro tvorbu stavových grafů a agentic workflows
 * **EARS** – Easy Approach to Requirements Syntax (strukturovaný formát pro zápis požadavků)
 * **Statický analytický nástroj** – Nástroj pro analýzu kódu bez jeho spuštění (např. Bandit, Semgrep)
-* **Streaming** – Postupné zobrazování výstupu z LLM v reálném čase
 * **False positive** – Falešný poplach, chybné označení bezpečného kódu jako nebezpečného

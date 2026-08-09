@@ -14,7 +14,7 @@ inclusion: always
 
 
 
-security-agent/
+CODEfender/
 ├── .kiro/
 │   ├── steering/
 │   │   ├── product.md               # cíl agenta, pro koho je určen
@@ -22,28 +22,23 @@ security-agent/
 │   │   ├── structure.md             # tento soubor
 │   │   ├── vulnerabilities-db.md    # znalostní báze slabin a řešení
 │   │   ├── workflow-postup.md       # postup analýzy kódu
-│   │   ├── behavior-persona.md      # chování a styl komunikace agenta
+│   │   ├── behaviour-persona.md     # chování a styl komunikace agenta
 │   │   └── output-format.md         # struktura finálního výstupu
 │   ├── specs/
 │   │   └── security-web-agent/
 │   │       ├── requirements.md      # požadavky na webovou appku
 │   │       ├── design.md            # technický návrh appky
 │   │       └── tasks.md             # rozpad na implementační úkoly
-│   └── hooks/
-│       └── on-file-upload.kiro.hook # automatizace při uploadu souboru
-├── app.py                           # Chainlit UI – vstupní bod appky
-├── .chainlit/
-│   └── config.toml                  # konfigurace vzhledu a názvu appky
-├── public/
-│   ├── theme.json                   # pokročilé CSS proměnné
-│   └── stylesheet.css               # vlastní CSS styly
+│   └── hooks/                       # (prázdné)
+├── app_gradio.py                    # Gradio UI – vstupní bod appky
 ├── agent/
 │   ├── graph.py                     # LangGraph – definice stavového grafu
 │   ├── state.py                     # definice stavu agenta
+│   ├── steering_loader.py           # načítání steering files
 │   └── tools/
-│       ├── static\_analysis.py       # volání Bandit/Semgrep/ESLint/Cppcheck
-│       └── llm\_review.py            # kontextová LLM analýza nálezů
-├── test\_cases/
+│       ├── static_analysis.py       # volání Bandit/Semgrep/ESLint/Cppcheck
+│       └── llm_review.py            # kontextová LLM analýza nálezů
+├── test_cases/
 │   ├── vulnerable/                  # kódy s úmyslně vloženými chybami
 │   │   ├── python/
 │   │   ├── php/
@@ -56,11 +51,18 @@ security-agent/
 │       ├── javascript/
 │       ├── cpp/
 │       └── sql/
-├── results/
-│   └── evaluation.csv               # metriky testování (přesnost, rychlost)
+├── results/                         # (prázdné - pro budoucí metriky)
+├── scripts/
+│   ├── install.ps1                  # instalace závislostí
+│   └── run-server.ps1               # spuštění serveru
 ├── docs/
-│   ├── reserse.md                   # fáze 1 – analýza problematiky
-│   └── architektura.md              # fáze 2 – návrh architektury
+│   ├── START-HERE.md                # úvodní návod
+│   ├── SETUP.md                     # rychlý setup
+│   ├── CHANGELOG.md                 # historie změn
+│   ├── PROJECT-STRUCTURE.md         # organizace souborů
+│   ├── STEERING-INTEGRATION.md      # integrace steering files
+│   ├── STEERING-FILES-SUMMARY.md    # průvodce steering files
+│   └── DATA-FLOW.md                 # diagram toku dat
 ├── .env                             # API klíče (NIKDY se necommituje)
 ├── .gitignore
 ├── requirements.txt                 # Python závislosti
@@ -86,8 +88,9 @@ security-agent/
 #### **Vztah mezi steering soubory a kódem**
 
 * `product.md`, `tech.md`, `structure.md` popisují projekt jako celek a načítají se vždy (`inclusion: always`).
-* `vulnerabilities-db.md`, `workflow-postup.md`, `behavior-persona.md`, `output-format.md` řídí konkrétní chování agenta při analýze a jsou rovněž nastaveny na `always`, protože platí pro každou konverzaci.
-* Specy v `.kiro/specs/` se týkají výhradně vývoje samotné webové appky (Chainlit UI), ne chování bezpečnostního agenta při analýze kódu.
+* `vulnerabilities-db.md`, `workflow-postup.md`, `behaviour-persona.md`, `output-format.md` řídí konkrétní chování agenta při analýze a jsou rovněž nastaveny na `always`, protože platí pro každou konverzaci.
+* Steering files se načítají pomocí `agent/steering_loader.py` a tvoří system prompt pro LLM.
+* Specy v `.kiro/specs/` se týkají výhradně vývoje samotné webové appky (Gradio UI), ne chování bezpečnostního agenta při analýze kódu.
 
 
 

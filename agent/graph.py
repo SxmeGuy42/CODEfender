@@ -154,7 +154,7 @@ def llm_review_node(state: AgentState) -> AgentState:
 
 def generate_report_node(state: AgentState) -> AgentState:
     """
-    Krok 4: Generuje finální report podle output-format.md.
+    Krok 4: Generuje finální report přesně podle output-format.md ze steering files.
     """
     print("📊 Krok 4: Generování reportu...")
     
@@ -184,17 +184,18 @@ def generate_report_node(state: AgentState) -> AgentState:
         "potential": "🟣"
     }
     
-    # Vytvoření reportu
+    # ===== GENEROVÁNÍ REPORTU PODLE output-format.md =====
+    
     if not findings:
-        # Žádné problémy nenalezeny
+        # FORMÁT: Souhrn pokud kód neobsahuje žádný problém
         report = f"""**{state['file_name']}** [{state['language']}]
 
 ✅ **Tento kód neobsahuje žádné chyby ani bezpečnostní rizika.**
 
-Soubor byl analyzován statickými nástroji i LLM kontrolou a nebyly nalezeny žádné bezpečnostní slabiny.
+Soubor byl analyzován statickými nástroji ({', '.join(set(f.source for f in state.get('static_analysis_findings', [])))}) i LLM kontextovou kontrolou.
 """
     else:
-        # Problémy nalezeny - souhrn
+        # FORMÁT: Souhrn při nalezení problému
         report = f"""**{state['file_name']}** [{state['language']}]
 
 **Celkový počet nálezů dle závažnosti:**
@@ -203,37 +204,44 @@ Soubor byl analyzován statickými nástroji i LLM kontrolou a nebyly nalezeny �
 🟡 Střední ➟ [{severity_counts['medium']}]
 🟢 Nízká ➟ [{severity_counts['low']}]
 
+**Celkové hodnocení rizika:**
 """
         
-        # Celkové hodnocení rizika
+        # Hodnocení rizika podle nejvyšší závažnosti
         if severity_counts['critical'] > 0:
-            report += "**Celkové hodnocení rizika:** 🔴 KRITICKÉ - Soubor obsahuje kritické bezpečnostní chyby vyžadující okamžitou opravu.\n\n"
+            report += "🔴 **KRITICKÉ** – Soubor obsahuje kritické bezpečnostní chyby vyžadující okamžitou opravu.\n\n"
         elif severity_counts['high'] > 0:
-            report += "**Celkové hodnocení rizika:** 🟠 VYSOKÉ - Soubor obsahuje závažné bezpečnostní problémy.\n\n"
+            report += "🟠 **VYSOKÉ** – Soubor obsahuje závažné bezpečnostní problémy vyžadující rychlou nápravu.\n\n"
         elif severity_counts['medium'] > 0:
-            report += "**Celkové hodnocení rizika:** 🟡 STŘEDNÍ - Soubor obsahuje bezpečnostní nedostatky vyžadující pozornost.\n\n"
+            report += "🟡 **STŘEDNÍ** – Soubor obsahuje bezpečnostní nedostatky vyžadující pozornost.\n\n"
         else:
-            report += "**Celkové hodnocení rizika:** 🟢 NÍZKÉ - Byly nalezeny menší problémy nebo potenciální rizika.\n\n"
+            report += "🟢 **NÍZKÉ** – Byly nalezeny menší problémy nebo potenciální rizika.\n\n"
         
-        # Tabulka nálezů
-        report += "### 📋 Detailní nálezy:\n\n"
-        report += "| 📌 ID | 📊 Závažnost | ⚠️ Typ nebezpečí | 🔍 Řádek | ✏️ Popis | 🛡️ Doporučené řešení |\n"
-        report += "|-------|-------------|-----------------|---------|---------|----------------------|\n"
+        # FORMÁT: Tabulka nálezů (podle output-format.md)
+        report += "### 📋 Tabulka nálezů\n\n"
+        report += "| 📌 ID | 📊 Závažnost | ⚠️ Typ nebezpečí | 🔍 Soubor ➟ řádek | ✏️ Popis | 🛡️ Doporučené řešení |\n"
+        report += "|-------|-------------|-----------------|-------------------|---------|----------------------|\n"
         
         for finding in findings[:20]:  # Omezit na prvních 20
             severity_display = f"{severity_emoji.get(finding.severity, '⚪')} {finding.severity.capitalize()}"
-            line_display = str(finding.line_number) if finding.line_number else "N/A"
+            
+            # Formát "soubor ➟ řádek"
+            if finding.line_number:
+                location = f"{state['file_name']} ➟ {finding.line_number}"
+            else:
+                location = state['file_name']
             
             # Zkrátit dlouhé texty pro tabulku
-            desc = finding.description[:80] + "..." if len(finding.description) > 80 else finding.description
-            rec = finding.recommendation[:80] + "..." if len(finding.recommendation) > 80 else finding.recommendation
+            desc = finding.description[:70] + "..." if len(finding.description) > 70 else finding.description
+            rec = finding.recommendation[:70] + "..." if len(finding.recommendation) > 70 else finding.recommendation
             
-            report += f"| {finding.id} | {severity_display} | {finding.vulnerability_type} | {line_display} | {desc} | {rec} |\n"
+            report += f"| {finding.id} | {severity_display} | {finding.vulnerability_type} | {location} | {desc} | {rec} |\n"
         
         if len(findings) > 20:
             report += f"\n*... a dalších {len(findings) - 20} nálezů*\n"
         
-        report += "\n**Chceš vysvětlit typ nebezpečí a postup řešení konkrétního problému? [stačí napsat ID]**\n"
+        # FORMÁT: Výzva k vysvětlení (podle output-format.md)
+        report += "\n**Chceš vysvětlit typ nebezpečí a postup řešení konkrétního problému [stačí napsat ID]?**\n"
     
     state["report"] = report
     state["summary"] = {
