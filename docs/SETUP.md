@@ -1,45 +1,50 @@
-# ⚡ Rychlý start CODEfender
+# ⚙️ Rychlý setup
 
-## 1. Nainstaluj závislosti
+Pro zkušené uživatele. Detailní návod je v [START-HERE.md](START-HERE.md).
+
 ```powershell
-pip install -r requirements.txt
-npm install
-```
+# Kiro CLI (agent) – Windows 11
+irm 'https://cli.kiro.dev/install.ps1' | iex
+kiro-cli login
+kiro-cli whoami          # musí vypsat účet, ne "Not logged in"
 
-## 2. Vlož API klíč
-Edituj `agent/graph.py` (řádek ~20):
-```python
-ANTHROPIC_API_KEY = "sk-ant-tvůj-klíč"
-```
+# Python + Node závislosti
+py -m pip install -r requirements.txt
+npm install              # volitelné, ESLint pro JS/TS
 
-**Kde získat klíč:**
-- Anthropic Claude: https://console.anthropic.com/
-- OpenAI GPT: https://platform.openai.com/
-
-## 3. Spusť server
-```powershell
-.\run-server.ps1
+# Spuštění
+py run.py
 ```
-nebo
-```powershell
-chainlit run app.py -w
-```
-
-## 4. Otevři prohlížeč
-http://localhost:8000
 
 ---
 
-## 🚀 Spuštění z Kiro IDE
+## Co je kde
 
-1. **Stiskni `F5`**
-2. Vyber: `🛡️ Run CODEfender Server`
-
-nebo
-
-1. V terminálu spusť: `.\run-server.ps1`
-2. Otevři: http://localhost:8080
+| Cesta | Účel |
+|-------|------|
+| `.kiro/steering/*.md` | pravidla agenta (chování, postup, formát) |
+| `.kiro/agents/codefender.json` | nástroje a permissions agenta |
+| `codefender/app.py` | GUI (PySide6) |
+| `codefender/acp_client.py` | ACP klient pro `kiro-cli` |
+| `codefender/ui_theme.py` | QSS styl |
+| `run.py` | spouštěč |
 
 ---
 
-Hotovo! 🎉
+## Ověření bez GUI
+
+Kontrola, že agent běží a nabízí modely:
+
+```powershell
+kiro-cli whoami
+kiro-cli acp --help
+```
+
+---
+
+## Poznámky
+
+- Aplikace **nepoužívá žádné API klíče** – inference jde přes přihlášené `kiro-cli`.
+- Agent nemá povolený zápis do souborů (`fs_write` = deny).
+- `shell` je povolený jen pro SAST nástroje; ostatní příkazy se musí potvrdit.
+- Log agenta: `%TEMP%\kiro-log\logs\kiro-chat.log`

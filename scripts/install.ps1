@@ -1,36 +1,52 @@
-#!/usr/bin/env pwsh
-# CODEfender - Instalace závislostí
+# CODEfender - instalace zavislosti
 
-Write-Host "📦 CODEfender - Instalace závislostí" -ForegroundColor Cyan
+Write-Host "CODEfender - instalace zavislosti" -ForegroundColor Cyan
 Write-Host ""
 
-# Přejdi do hlavního adresáře projektu
 Set-Location (Split-Path $PSScriptRoot -Parent)
 
-# Kontrola Python
-Write-Host "🔍 Kontroluji Python..." -ForegroundColor Gray
+# ── Python ────────────────────────────────────────────────
+Write-Host "Kontroluji Python..." -ForegroundColor Gray
 $pythonVersion = py --version 2>&1
 if ($LASTEXITCODE -eq 0) {
-    Write-Host "   ✅ Python je nainstalován: $pythonVersion" -ForegroundColor Green
+    Write-Host "   OK: $pythonVersion" -ForegroundColor Green
 } else {
-    Write-Host "   ❌ Python není nainstalován!" -ForegroundColor Red
-    Write-Host "   Stáhni Python z: https://www.python.org/downloads/" -ForegroundColor Yellow
+    Write-Host "   Python neni nainstalovan!" -ForegroundColor Red
+    Write-Host "   Stahni Python z: https://www.python.org/downloads/" -ForegroundColor Yellow
     exit 1
 }
 
 Write-Host ""
-Write-Host "📥 Instaluji Python balíčky..." -ForegroundColor Cyan
+Write-Host "Instaluji Python balicky (PySide6, SAST nastroje)..." -ForegroundColor Cyan
 py -m pip install --upgrade pip
 py -m pip install -r requirements.txt
 
+# ── Node.js (ESLint toolchain) ────────────────────────────
 Write-Host ""
-Write-Host "📥 Instaluji Node.js balíčky..." -ForegroundColor Cyan
-npm install
+if (Get-Command npm -ErrorAction SilentlyContinue) {
+    Write-Host "Instaluji Node.js balicky (ESLint toolchain)..." -ForegroundColor Cyan
+    npm install
+} else {
+    Write-Host "npm nenalezen - ESLint analyza JavaScriptu nebude dostupna." -ForegroundColor Yellow
+}
+
+# ── Kiro CLI (poskytuje agenta) ───────────────────────────
+Write-Host ""
+if (Get-Command kiro-cli -ErrorAction SilentlyContinue) {
+    Write-Host "Kiro CLI je nainstalovano." -ForegroundColor Green
+} else {
+    Write-Host "Kiro CLI NENI nainstalovano - bez nej agent nefunguje." -ForegroundColor Yellow
+    Write-Host ""
+    Write-Host "Nainstaluj ho timto prikazem (Windows 11):" -ForegroundColor White
+    Write-Host "    irm 'https://cli.kiro.dev/install.ps1' | iex" -ForegroundColor Cyan
+    Write-Host ""
+    Write-Host "Po instalaci se prihlas prikazem: kiro-cli" -ForegroundColor White
+}
 
 Write-Host ""
-Write-Host "✅ Instalace dokončena!" -ForegroundColor Green
+Write-Host "Instalace dokoncena." -ForegroundColor Green
 Write-Host ""
-Write-Host "Další kroky:" -ForegroundColor Cyan
-Write-Host "1. Edituj agent/graph.py a vlož svůj API klíč" -ForegroundColor White
-Write-Host "2. Spusť: .\scripts\run-server.ps1" -ForegroundColor White
+Write-Host "Dalsi kroky:" -ForegroundColor Cyan
+Write-Host "1. Ujisti se, ze je nainstalovane a prihlasene Kiro CLI" -ForegroundColor White
+Write-Host "2. Spust aplikaci:  .\scripts\run-app.ps1   (nebo: py run.py)" -ForegroundColor White
 Write-Host ""

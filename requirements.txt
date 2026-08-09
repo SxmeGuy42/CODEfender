@@ -1,21 +1,12 @@
 # CODEfender - Python Dependencies
+#
+# Agenta poskytuje Kiro CLI (kiro-cli), ne Python knihovna.
+# Instalace kiro-cli (Windows 11, PowerShell):
+#     irm 'https://cli.kiro.dev/install.ps1' | iex
 
-# Web Framework - GRADIO (jednodušší a stabilnější než Chainlit)
-gradio>=4.0.0
+# Desktopové GUI (Qt 6)
+PySide6==6.11.1
 
-# LLM & AI Framework
-langchain>=0.1.0
-langgraph>=0.0.20
-langchain-anthropic>=0.1.0
-langchain-openai>=0.0.5
-
-# Security Analysis Tools
+# SAST nástroje, které agent volá při analýze
 bandit>=1.7.5
 semgrep>=1.45.0
-
-# Utilities
-requests>=2.31.0
-
-# Password Hashing (pro testovací příklady)
-bcrypt>=4.1.0
-

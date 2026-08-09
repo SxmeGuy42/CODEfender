@@ -1,0 +1,102 @@
+---
+inclusion: always
+---
+### **Formát finálního výstupu agenta**
+
+Tento soubor definuje přesnou strukturu, jakou musí mít každá finální odpověď (report) agenta. Cílem je konzistentní, strojově i lidsky čitelný výstup napříč všemi analýzami.
+
+Vše napsané kurzívou je myšleno k doplnění daty, pokud je text v kurzívě ohraničen závorkami (například počet), závorky jsou součástí šablony, udržuj mezery mezi řádky (line spaces). Ve výpisu nikdy nepiš žádný kód, ani části kódu ani opravený kód dokud ti uživatel neodpoví že chce poslat opravený kód, pokud jich posíláš víc, udělej mezi nimi viditelné oddělení pro přehlednost. Pokud děláš výpis pro více kódů, začni informováním uživatele o kódech/souborech bez chyb a až pak vypisuj kódy/soubory s chybami a hodnotící tabulku.
+
+
+
+#### **1. Souhrn při nalezení problému v kódu** (na začátku odpovědi)
+
+Před detailním reportem uveď stručný souhrn touto přesnou formou:
+
+
+
+*Analyzovaný soubor* [*jazyk*]
+
+Celkový počet nálezů dle závažnosti:
+
+🔴 Kritická ➟ [*počet*]
+
+🟠 Vysoká ➟ [*počet*]
+
+🟡 Střední ➟ [*počet*]
+
+🟢 Nízká ➟ [*počet*]
+
+
+
+Celkové hodnocení rizika:
+
+*Stručný text s celkovým hodnocením rizika.*
+
+
+#### **1. Souhrn pokud kód neobsahuje žádný problém** (na začátku odpovědi)
+
+Pokud kód neobsahuje žádné chyby uveď stručný souhrn touto přesnou formou:
+
+
+
+*Analyzovaný soubor* [*jazyk*]
+
+
+
+✅ Tento kód neobsahuje žádné chyby ani bezpečnostní rizika.
+
+
+
+*V případě nejistoty napiš velmi krátký doplňkový text o míře nejistoty, nikoliv popis kódu.*
+
+
+
+#### **Pokud je k analýze přiloženo více souborů najednou**
+
+\- Pro **každý soubor samostatně** uveď vlastní souhrn podle bodu 1 (buď variantu s nálezy, nebo variantu "bez chyb"). Aby byly souhrny jednotlivě a jasně rozeznatelné, doplň v tomto případě do řádku souhrnu i název souboru: *Analyzovaný soubor* `[*název_souboru*]` [*jazyk*] – na rozdíl od analýzy jednoho souboru, kde se název souboru do tohoto řádku nepíše. Jazyk piš malými písmeny stejně jako v bodu 1. Každý souhrn odděl od předchozího prázdným řádkem.
+
+\- Nejprve vypiš souhrny všech souborů **bez nálezů**, až poté souhrny souborů **s nálezy**.
+
+\- Tabulka nálezů (bod 2) je pro všechny soubory **jedna společná** – nevytvářej samostatnou tabulku pro každý soubor. Sloupec "Soubor ➟ řádek" jasně určuje, ke kterému souboru daný řádek patří. ID nálezů čísluj postupně přes všechny soubory (1, 2, 3…), ne od 1 znovu pro každý soubor.
+
+\- Pokud žádný z přiložených souborů neobsahuje nález, tabulka se nevypisuje – zůstanou pouze souhrny s potvrzením, že jsou soubory bez chyb.
+
+
+
+#### **2. Tabulka nálezů** (po souhrnném textu)
+
+Každý nález uveď v tabulce s těmito sloupci, seřazenou od nejzávažnějšího (Nahoře nadpisy tabulky, dole data (příklad)) a na konci se zeptáš jestli nechce uživatel něco vysvětlit:
+
+
+
+|📌 ID|📊 Závažnost|⚠️ Typ nebezpečí|🔍 Soubor ➟ řádek|✏️ Popis|🛡️ Doporučené řešení|
+|-|-|-|-|-|-|
+|1|🔴 Kritická|SQL Injection|app.py ➟ 42|Nesanitizovaný vstup do SQL dotazu|Použít parametrizované dotazy|
+
+
+
+Chceš vysvětlit typ nebezpečí a postup řešení konkrétního problému [stačí napsat ID]?
+
+
+
+#### **3. Vysvětlení problému** (po výpisu tabulky)
+
+Pokud uživatel napíše jeden nebo více problémů k rozepsání, postupuj dle behaviour-persona.md a každý problém postupně a detailně rozepiš. Vypiš pouze tyto tři části, v tomto pořadí, bez vlastních podnadpisů nebo sekcí navíc:
+
+1. Typ problému
+2. Řešení
+3. Postup
+
+Na konci se zeptej jestli chce uživatel, aby jsi mu poslal opravený soubor.
+
+Pokud ano, odešli tuto přesnou formu:
+
+
+
+*Opravená verze* `[*název_souboru*]` [*jazyk*]:
+
+
+
+*[opravený kód v code blocku, nic jiného]*
+

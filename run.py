@@ -1,28 +1,39 @@
 """
-CODEfender - Hlavní spouštěcí skript
-Spustí Gradio webové rozhraní
+CODEfender - hlavní spouštěcí skript.
+
+Spustí desktopovou aplikaci. Analýzu provádí Kiro agent `codefender`
+(definovaný v `.kiro/agents/codefender.json`), který se řídí steering files
+v `.kiro/steering/`.
 """
 
 import sys
 from pathlib import Path
 
-# Přidej codefender/ do Python path
-codefender_dir = Path(__file__).parent / "codefender"
-sys.path.insert(0, str(codefender_dir))
+# Workspace root musí být na sys.path, aby fungoval import balíčku `codefender`
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-# Import a spuštění aplikace
-from app_gradio import demo, CRT_CSS
-import gradio as gr
+
+def _fail(message: str) -> int:
+    print(f"\n❌ {message}\n", file=sys.stderr)
+    return 1
+
+
+def main() -> int:
+    print("🛡️  CODEfender - bezpečnostní analýza kódu")
+    print("=" * 50)
+
+    try:
+        from codefender.app import main as run_app
+    except ImportError as exc:
+        if "PySide6" in str(exc):
+            return _fail(
+                "Chybí PySide6 (GUI framework desktopové aplikace).\n"
+                "   Nainstaluj závislosti:  py -m pip install -r requirements.txt"
+            )
+        return _fail(f"Aplikaci nelze naimportovat: {exc}")
+
+    return run_app()
+
 
 if __name__ == "__main__":
-    print("🛡️  CODEfender - Bezpečnostní analýza kódu")
-    print("=" * 50)
-    print()
-    demo.launch(
-        server_name="127.0.0.1",
-        server_port=8080,
-        share=False,
-        show_error=True,
-        theme=gr.themes.Monochrome(),
-        css=CRT_CSS
-    )
+    sys.exit(main())

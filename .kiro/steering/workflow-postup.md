@@ -1,11 +1,6 @@
-\---
-
+---
 inclusion: always
-
-\---
-
-
-
+---
 ### **Postup analýzy kódu**
 
 Tento soubor definuje pevné pořadí kroků, které agent dodržuje při každé analýze nahraného souboru.

@@ -1,261 +1,146 @@
-# Struktura projektu CODEfender
+# 📂 Struktura projektu a tok dat
 
-## 📁 Přehled složek
+## Adresářová struktura
 
 ```
 CODEfender/
+├── .kiro/                          # Konfigurace Kiro agenta = jádro CODEfenderu
+│   ├── steering/                   #   pravidla řídící agenta (inclusion: always)
+│   │   ├── product.md
+│   │   ├── tech.md
+│   │   ├── structure.md
+│   │   ├── behaviour-persona.md
+│   │   ├── workflow-postup.md
+│   │   ├── vulnerabilities-db.md
+│   │   └── output-format.md
+│   ├── agents/
+│   │   └── codefender.json         #   nástroje, permissions, welcomeMessage
+│   └── hooks/                      #   Kiro hooks (volitelné)
 │
-├── 📦 config/                       Runtime konfigurace
-│   └── steering/                    Instrukce pro CODEfender agenta
-│       ├── product.md               Účel a cíl agenta
-│       ├── tech.md                  Technologický stack
-│       ├── structure.md             Struktura projektu
-│       ├── behaviour-persona.md     Styl komunikace agenta
-│       ├── workflow-postup.md       Postup analýzy
-│       ├── vulnerabilities-db.md    Katalog slabin
-│       └── output-format.md         Formát výstupu
+├── codefender/                     # Desktopová aplikace (jen GUI klient)
+│   ├── __init__.py
+│   ├── app.py                      #   PySide6 okno, chat, výběr modelu
+│   ├── acp_client.py               #   JSON-RPC klient pro kiro-cli acp
+│   ├── ui_theme.py                 #   QSS styl (CRT terminál)
+│   ├── test_cases/
+│   │   ├── vulnerable/{python,php,javascript,cpp,sql}/
+│   │   └── clean/{python,php,javascript,cpp,sql}/
+│   └── results/                    #   výstupy testování a metriky
 │
-├── 🤖 agent/                        Logika AI agenta
-│   ├── graph.py                     LangGraph orchestrace
-│   ├── state.py                     Stavový model
-│   ├── steering_loader.py           Načítání config/steering/
-│   └── tools/
-│       ├── static_analysis.py       SAST nástroje
-│       └── llm_review.py            LLM analýza
+├── docs/
+│   ├── START-HERE.md
+│   ├── SETUP.md
+│   ├── PROJECT-STRUCTURE.md        #   tento soubor
+│   └── CHANGELOG.md
 │
-├── 🌐 app_gradio.py                 Webové rozhraní (Gradio)
+├── scripts/
+│   ├── install.ps1
+│   └── run-app.ps1
 │
-├── 🧪 test_cases/                   Testovací soubory
-│   ├── vulnerable/                  Zranitelné kódy
-│   │   ├── python/
-│   │   ├── php/
-│   │   ├── javascript/
-│   │   ├── cpp/
-│   │   └── sql/
-│   └── clean/                       Bezpečné kódy
-│       ├── python/
-│       ├── php/
-│       ├── javascript/
-│       ├── cpp/
-│       └── sql/
-│
-├── 📊 results/                      Výstupy testování (prázdné)
-│
-├── 🔧 scripts/                      Pomocné skripty
-│   ├── install.ps1                  Instalace závislostí
-│   └── run-server.ps1               Spuštění serveru
-│
-├── 📚 docs/                         Dokumentace
-│   ├── START-HERE.md                Úvodní návod
-│   ├── SETUP.md                     Rychlý setup
-│   ├── CHANGELOG.md                 Historie změn
-│   ├── PROJECT-STRUCTURE.md         Tento soubor
-│   ├── STEERING-INTEGRATION.md      Integrace steering files
-│   ├── STEERING-FILES-SUMMARY.md    Průvodce steering files
-│   ├── DATA-FLOW.md                 Diagram toku dat
-│   ├── KIRO-FILES-UPDATE.md         Historie aktualizací
-│   ├── PROJECT-REORGANIZATION.md    Reorganizace projektu
-│   ├── REORGANIZATION-SUMMARY.md    Shrnutí reorganizace
-│   └── specs/                       Specifikace (pro vývojáře)
-│       └── security-web-agent/
-│           ├── requirements.md
-│           ├── design.md
-│           └── tasks.md
-│
-├── ⚙️ .kiro/                        Konfigurace Kiro IDE
-│   ├── README.md                    Účel této složky
-│   ├── hooks/                       Kiro IDE hooks
-│   └── agents/                      Custom Kiro agents
-│
-├── 📦 requirements.txt              Python závislosti
-├── 📦 package.json                  Node.js závislosti
-├── 🔒 .env                          API klíče (necommituje se)
-├── 🚫 .gitignore                    Git ignore pravidla
-└── 📖 README.md                     Hlavní dokumentace
+├── run.py
+├── requirements.txt
+├── package.json
+└── README.md
 ```
 
 ---
 
-## 🎯 Účel jednotlivých složek
-
-### 📦 `config/`
-**Účel:** Runtime konfigurace aplikace  
-**Pro koho:** CODEfender agent  
-**Kdy se načítá:** Při každé analýze kódu  
-
-### 🤖 `agent/`
-**Účel:** Implementace AI agenta  
-**Obsah:** LangGraph orchestrace, tools, state management  
-**Technologie:** Python, LangChain, LangGraph  
-
-### 🧪 `test_cases/`
-**Účel:** Testovací datová sada  
-**Struktura:** 
-- `vulnerable/` - kódy s úmyslnými chybami
-- `clean/` - bezpečné kódy (kontrola false positive)
-**Jazyky:** Python, PHP, JavaScript, C++, SQL  
-
-### 📊 `results/`
-**Účel:** Výstupy testování a metriky  
-**Očekávaný obsah:** `evaluation.csv`, metriky přesnosti  
-**Status:** Prázdná (připraveno pro budoucí použití)  
-
-### 🔧 `scripts/`
-**Účel:** Pomocné skripty pro instalaci a spuštění  
-**Obsah:**
-- `install.ps1` - instalace závislostí
-- `run-server.ps1` - spuštění Gradio serveru  
-
-### 📚 `docs/`
-**Účel:** Dokumentace projektu  
-**Pro koho:** Vývojáři, uživatelé  
-**Typy dokumentů:**
-- Návody (START-HERE, SETUP)
-- Dokumentace architektury (STEERING-INTEGRATION, DATA-FLOW)
-- Historie (CHANGELOG, REORGANIZATION)
-- Specifikace (specs/)  
-
-### ⚙️ `.kiro/`
-**Účel:** Konfigurace Kiro IDE  
-**Pro koho:** Kiro IDE  
-**DŮLEŽITÉ:** Tato složka NEOVLIVŇUJE CODEfender agenta  
-
----
-
-## 🔄 Tok dat v projektu
+## Tok dat při analýze
 
 ```
-                        Uživatel
-                           |
-                           | nahraje soubor
-                           v
-                    app_gradio.py
-                           |
-                           | předá agentovi
-                           v
-                    agent/graph.py
-                           |
-            ┌──────────────┼──────────────┐
-            v              v              v
-    steering_loader.py  static_      llm_review.py
-    (načte config/)     analysis.py
-            |              |              |
-            v              v              v
-    System prompt      SAST nálezy    LLM analýza
-            |              |              |
-            └──────────────┴──────────────┘
-                           |
-                           v
-                  Vygenerovaný report
-                           |
-                           | zobrazí
-                           v
-                    app_gradio.py
-                           |
-                           | zobrazí
-                           v
-                        Uživatel
+ uživatel
+    │  napíše kód / přiloží soubor, vybere model
+    ▼
+┌─────────────────────────────────────────┐
+│ codefender/app.py                       │
+│  · sestaví ContentBlocky (type: text)   │
+│  · vlákno na pozadí, GUI neblokuje      │
+└────────────────┬────────────────────────┘
+                 │ session/prompt
+                 ▼
+┌─────────────────────────────────────────┐
+│ codefender/acp_client.py                │
+│  · JSON-RPC 2.0, newline-delimited      │
+│  · stdin/stdout podprocesu              │
+└────────────────┬────────────────────────┘
+                 │ kiro-cli acp --agent codefender
+                 ▼
+┌─────────────────────────────────────────┐
+│ Kiro agent                              │
+│  1. načte .kiro/steering/*.md           │
+│  2. identifikuje jazyk (workflow krok 1)│
+│  3. mapuje vstupy (krok 2)              │
+│  4. kontroluje kategorie (krok 3)       │
+│     volitelně SAST přes shell           │
+│  5. ověří nálezy (krok 4)               │
+│  6. složí report dle output-format.md   │
+└────────────────┬────────────────────────┘
+                 │ session/update (AgentMessageChunk)
+                 ▼
+┌─────────────────────────────────────────┐
+│ app.py                                  │
+│  · streamuje text do chatu (throttle)   │
+│  · QTextBrowser.setMarkdown()           │
+│    → renderuje tabulku nálezů           │
+└────────────────┬────────────────────────┘
+                 ▼
+             report v okně
 ```
 
 ---
 
-## 📋 Separace odpovědností
+## ACP metody, které klient používá
 
-| Složka | Runtime | Dokumentace | IDE Config |
-|--------|---------|-------------|------------|
-| `config/` | ✅ | ❌ | ❌ |
-| `agent/` | ✅ | ❌ | ❌ |
-| `docs/` | ❌ | ✅ | ❌ |
-| `.kiro/` | ❌ | ❌ | ✅ |
+| Metoda | Kdy | Poznámka |
+|--------|-----|----------|
+| `initialize` | při startu | vyjednání capabilities, získání `authMethods` |
+| `session/new` | po initialize | vrací `sessionId` a seznam modelů |
+| `session/prompt` | odeslání vstupu | pole se jmenuje `prompt` (ne `content`) |
+| `session/set_config_option` | přepnutí modelu | standardní ACP cesta (`category: model`) |
+| `session/set_model` | přepnutí modelu | fallback pro starší kiro-cli (2.x) |
+| `session/cancel` | tlačítko PŘERUŠIT | notifikace, bez odpovědi |
 
----
+### Požadavky, které klient obsluhuje
 
-## 🧩 Závislosti mezi složkami
+| Metoda od agenta | Reakce klienta |
+|------------------|----------------|
+| `fs/read_text_file` | přečte soubor a vrátí obsah |
+| `fs/write_text_file` | **odmítne** (zápis není povolen) |
+| `session/request_permission` | zobrazí dialog uživateli |
 
-```
-app_gradio.py
-    ↓
-agent/graph.py
-    ↓
-    ├── agent/steering_loader.py → config/steering/
-    ├── agent/tools/static_analysis.py
-    └── agent/tools/llm_review.py → config/steering/
-```
+### Notifikace, které klient zpracovává
 
-**Klíčové závislosti:**
-- `agent/graph.py` → `agent/steering_loader.py`
-- `agent/steering_loader.py` → `config/steering/*.md`
-- `agent/tools/llm_review.py` → `agent/steering_loader.py`
-
-**Žádná závislost na:**
-- `.kiro/` (nezávislé na Kiro IDE)
-- `docs/specs/` (dokumentace, ne runtime)
+| `sessionUpdate` | Zpracování |
+|-----------------|------------|
+| `agent_message_chunk` | přidá text do chatu |
+| `agent_thought_chunk` | ignoruje (interní uvažování se v reportu neuvádí) |
+| `tool_call` / `tool_call_update` | zobrazí ve stavové liště |
+| `config_option_update` | aktualizuje seznam modelů |
+| `turn_end` | dokončí zprávu |
 
 ---
 
-## 🔍 Hledání souborů
+## Kompatibilita verzí
 
-### "Kde je konfigurace agenta?"
-→ `config/steering/`
+`acp_client.py` podporuje dvě cesty výběru modelu, protože ACP standard se mění:
 
-### "Kde je dokumentace požadavků?"
-→ `docs/specs/security-web-agent/requirements.md`
+- **Novější (standard):** `session/new` vrátí `configOptions` s položkou `category: "model"`; změna přes `session/set_config_option`
+- **Starší (kiro-cli 2.x):** `session/new` vrátí `models`; změna přes `session/set_model`
 
-### "Kde je implementace agenta?"
-→ `agent/graph.py`, `agent/state.py`
+Klient nejdřív zkusí `configOptions`, jinak spadne na legacy variantu. Ověřeno proti **kiro-cli 2.16.2**, které používá legacy cestu.
 
-### "Kde jsou testovací soubory?"
-→ `test_cases/vulnerable/` a `test_cases/clean/`
-
-### "Kde se ukládají výsledky?"
-→ `results/` (aktuálně prázdná)
-
-### "Kde jsou Kiro IDE nastavení?"
-→ `.kiro/` (nezávislá složka)
+Podobně `resource` ContentBlock se posílá jen když agent hlásí `promptCapabilities.embeddedContext: true`. kiro-cli 2.16.2 ho nepodporuje, proto se obsah souboru vkládá do textového bloku.
 
 ---
 
-## 🎓 Konvence
+## Bezpečnostní hranice
 
-### Pojmenování souborů:
-- **Python:** `snake_case.py` (např. `steering_loader.py`)
-- **Markdown:** `kebab-case.md` (např. `output-format.md`)
-- **Scripts:** `kebab-case.ps1` (např. `run-server.ps1`)
+| Vrstva | Omezení |
+|--------|---------|
+| ACP capabilities | klient neinzeruje `fs.writeTextFile` ani `terminal` |
+| Agent permissions | `fs_write` = deny, `shell` = allow jen SAST nástroje |
+| Denylist | `rm`, `del`, `Remove-Item`, `sudo`, `curl`, `wget`, `Invoke-WebRequest`, `git push` |
+| Nepovolené příkazy | vyžádají potvrzení uživatele dialogem |
+| Velikost vstupu | max 1 MB na soubor, jen textový UTF-8 |
 
-### Pojmenování složek:
-- **Všechny:** `lowercase` (např. `test_cases`, `config`)
-- **Výjimka:** `.kiro` (s tečkou pro IDE)
-
-### Struktura steering files:
-- **Frontmatter:** Volitelný (původně pro Kiro IDE)
-- **Formát:** Markdown
-- **Encoding:** UTF-8
-
----
-
-## 🚀 Rychlá orientace
-
-**Jsem vývojář a chci:**
-
-| Úkol | Kde hledat |
-|------|-----------|
-| Změnit chování agenta | `config/steering/` |
-| Implementovat nový tool | `agent/tools/` |
-| Přidat test case | `test_cases/vulnerable/` nebo `test_cases/clean/` |
-| Aktualizovat dokumentaci | `docs/` |
-| Přidat Kiro hook | `.kiro/hooks/` |
-| Změnit UI | `app_gradio.py` |
-
-**Jsem uživatel a chci:**
-
-| Úkol | Kde hledat |
-|------|-----------|
-| Naučit se používat CODEfender | `docs/START-HERE.md` |
-| Rychle nastavit | `docs/SETUP.md` |
-| Pochopit jak funguje agent | `docs/STEERING-INTEGRATION.md` |
-| Vidět co se změnilo | `docs/CHANGELOG.md` |
-
----
-
-**Poslední aktualizace:** Verze 2.2 (2026-08-09)  
-**Status:** ✅ Aktuální
+Analyzovaný kód se **nespouští** – jde o statickou analýzu.

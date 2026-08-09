@@ -1,0 +1,91 @@
+---
+inclusion: always
+---
+
+### **Tech – technologický stack projektu**
+
+
+
+#### **Vývojové prostředí**
+
+* **Kiro IDE** – primární prostředí pro vývoj, správu steering files a spec-driven generování desktopové aplikace.
+* **Git** – verzování projektu (steering soubory, kód aplikace, testovací sada).
+
+
+
+#### **Agent (jádro analýzy)**
+
+* **Kiro agent** – samotnou analýzu provádí Kiro, ne knihovna třetí strany. Žádný vlastní orchestrační kód (LangChain/LangGraph) ani API klíče od Anthropic/OpenAI se nepoužívají.
+* **`kiro-cli acp`** – Kiro běží jako ACP agent (Agent Client Protocol) spuštěný jako podproces. Komunikace probíhá přes JSON-RPC 2.0 na stdin/stdout.
+* **`.kiro/agents/codefender.json`** – definice custom agenta `codefender`: povolené nástroje, permissions a odkaz na steering files. Aplikace spouští `kiro-cli acp --agent codefender`.
+* **Steering files v `.kiro/steering/`** – řídí chování agenta (postup, znalostní báze, formát výstupu, persona). Agent je načítá automaticky při startu session.
+
+
+
+#### **Desktopové rozhraní (frontend)**
+
+* **PySide6 (Qt 6)** – nativní desktopová aplikace, žádný webový server ani prohlížeč.
+* **`codefender/app.py`** – vstupní bod GUI: chatovací okno, vstup textu, vložení souboru, výběr modelu.
+* **`QTextBrowser.setMarkdown()`** – renderování reportů včetně tabulek nálezů podle `output-format.md`.
+* **Qt Style Sheets (QSS)** – vzhled aplikace (retro CRT terminál: béžový rám, černá obrazovka, zelený monospace text).
+* Aplikace se spouští lokálně příkazem `python run.py`.
+
+
+
+#### **LLM / model**
+
+* Model **volí uživatel v aplikaci** z rozbalovacího seznamu; seznam se načítá dynamicky z ACP session.
+* Přepnutí modelu se provádí ACP metodou `session/set_model` – bez zásahu do kódu nebo konfigurace.
+* Přístup k modelům zajišťuje Kiro (přihlášení přes `kiro-cli`), aplikace nespravuje žádné API klíče.
+
+
+
+#### **Statická analýza (SAST nástroje) podle jazyka**
+
+|**JAZYK**|**NÁSTROJ**|
+|-|-|
+|Python|Bandit, Safety CLI (kontrola závislostí)|
+|PHP|PHP\_CodeSniffer + phpcs-security-audit|
+|JavaScript/TypeScript|ESLint + eslint-plugin-security, eslint-plugin-no-secrets|
+|C/C++|Cppcheck, Flawfinder|
+|Víceúčelové (všechny jazyky)|Semgrep|
+
+
+
+* Node.js + npm jsou nutné pro běh ESLint toolchainu (JavaScript analýza).
+* Nástroje spouští agent přes `shell` nad dočasně uloženým analyzovaným souborem; jejich výstup (JSON/text) agent interpretuje v kontextu celého kódu.
+* Povolené shell příkazy jsou omezené whitelistem v `permissions` agenta – jiné příkazy jsou blokované.
+
+
+
+#### **Instalace závislostí (orientační)**
+
+```bash
+# Kiro CLI (Windows 11, PowerShell) – poskytuje agenta
+irm 'https://cli.kiro.dev/install.ps1' | iex
+
+# Python závislosti (GUI + SAST nástroje)
+pip install PySide6 bandit semgrep
+
+# ESLint toolchain pro JavaScript/TypeScript
+npm install --save-dev eslint eslint-plugin-security eslint-plugin-no-secrets
+
+# Cppcheck a Flawfinder instalovat jako systémový balíček nebo přes správce balíčků
+```
+
+
+
+#### **Testovací prostředí**
+
+* **`codefender/test_cases/vulnerable/`** – kódy s úmyslně vloženými chybami.
+* **`codefender/test_cases/clean/`** – kódy bez chyb, pro ověření míry falešných poplachů.
+* **`codefender/results/`** – výstupy testování a metriky (přesnost, rychlost, počet false positive/negative).
+
+
+
+#### **Omezení a předpoklady**
+
+* Celý systém běží lokálně, bez závislosti na cloudovém nasazení (kromě inference modelů zajištěné Kirem).
+* Provoz nevyžaduje Docker ani Kubernetes – jde o jednoduchý lokální Python runtime + `kiro-cli`.
+* Analýza je omezena na staticky analyzovatelný kód (žádné dynamické spouštění nahraného souboru z bezpečnostních důvodů).
+* Agent nemá povolený zápis do souborů (`fs_write` je blokovaný) – opravený kód dodává jako text v chatu.

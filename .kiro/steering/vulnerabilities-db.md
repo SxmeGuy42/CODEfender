@@ -1,3 +1,7 @@
+---
+inclusion: always
+---
+
 # **Databáze bezpečnostních slabin a řešení**
 
 Tento soubor slouží jako znalostní báze pro AI agenta kontrolujícího bezpečnost kódu. Obsahuje katalog nejčastějších typů chyb pro jazyky Python, PHP, JavaScript, C++ a SQL, včetně způsobů identifikace a doporučených řešení.

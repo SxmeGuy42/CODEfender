@@ -1,6 +1,8 @@
 # CODEfender - Git Ignore
 
 # Environment variables (NIKDY necommitovat!)
+# Aplikace už API klíče nepoužívá (inference jde přes přihlášené kiro-cli),
+# pravidlo zůstává jako pojistka.
 .env
 
 # Python
@@ -46,18 +48,15 @@ yarn-error.log*
 package-lock.json
 yarn.lock
 
-# Gradio cache
-gradio_cached_examples/
-flagged/
-
-# Chainlit (odstraněno - nepoužíváme)
-# .chainlit/
-# .files/
-
 # Test Results & Logs
-results/*.csv
-results/*.json
+codefender/results/*.csv
+codefender/results/*.json
 *.log
+
+# POZOR: .kiro/ se commituje – obsahuje steering files a definici agenta,
+# tedy jádro CODEfenderu. Ignorují se jen lokální sessions/cache.
+.kiro/sessions/
+.kiro/logs/
 
 # Temporary files
 *.tmp

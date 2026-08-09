@@ -1,10 +1,6 @@
-\---
-
+---
 inclusion: always
-
-\---
-
-
+---
 
 ### **Product – AI agent pro kontrolu bezpečnosti kódu**
 
@@ -28,7 +24,7 @@ který upozorní na nejčastější a nejzávažnější problémy. Jedná se u 
 
 #### **Klíčové funkce**
 
-* Nahrání souboru s kódem (nebo vložení textu) přes webové chatovací rozhraní.
+* Nahrání souboru s kódem (nebo vložení textu) přes desktopové chatovací rozhraní.
 * Automatická identifikace programovacího jazyka a kontextu kódu.
 * Detekce bezpečnostních slabin, chyb v kódu a potenciálních rizik podle znalostní báze (`vulnerabilities-db.md`) a definovaného postupu (`workflow-postup.md`).
 * Generování strukturovaného reportu s nálezy řazenými podle závažnosti (`output-format.md`).
@@ -36,6 +32,7 @@ který upozorní na nejčastější a nejzávažnější problémy. Jedná se u 
 * Možnost doptávání se na kontext u nejednoznačných nálezů, aby se snížil počet falešných poplachů.
 * Vysvětlení bezpečnostních rizik jakkoliv pokročilému vývojáři (začátečník i pokročilý).
 * Omezení agenta vůči chybné či nejisté identifikaci chyby
+* Volba modelu uživatelem přímo v aplikaci před zahájením analýzy.
 
 
 
@@ -65,4 +62,3 @@ propojený se statickými analytickými nástroji) schopen rozpoznat úmyslně
 vložené bezpečnostní chyby v testovacích kódech a navrhnout k nim funkční
 a bezpečné řešení, včetně zhodnocení rychlosti, přesnosti a reálné
 využitelnosti takového přístupu.
-
