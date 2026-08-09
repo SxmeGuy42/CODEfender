@@ -1,14 +1,17 @@
-#!/usr/bin/env pwsh
-# CODEfender - Spouštění serveru s Gradio
+# CODEfender - Spouštěcí skript
+# Spustí Gradio webový server
 
-Write-Host "🛡️  CODEfender - Spouštím server..." -ForegroundColor Cyan
-Write-Host ""
-Write-Host "🌐 Server bude dostupný na: http://localhost:8080" -ForegroundColor Green
-Write-Host "🛑 Pro zastavení stiskni Ctrl+C" -ForegroundColor Gray
+Write-Host "🛡️  CODEfender - Bezpečnostní analýza kódu" -ForegroundColor Cyan
+Write-Host "=" * 50
 Write-Host ""
 
-# Přejdi do hlavního adresáře projektu
-Set-Location (Split-Path $PSScriptRoot -Parent)
+# Zkontroluj Python
+$pythonCmd = Get-Command python -ErrorAction SilentlyContinue
+if (-not $pythonCmd) {
+    Write-Host "❌ Python není nainstalován nebo není v PATH" -ForegroundColor Red
+    exit 1
+}
 
-# Spuštění Gradio aplikace
-py app_gradio.py
+# Spusť aplikaci
+Write-Host "▶️  Spouštím server..." -ForegroundColor Green
+python run.py

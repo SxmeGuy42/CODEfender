@@ -2,9 +2,9 @@
 
 ## Provedené změny
 
-### 1. Vytvořen modul `agent/steering_loader.py`
+### 1. Vytvořen modul `codefender/agent/steering_loader.py`
 
-Tento modul načítá všechny steering files z `.kiro/steering/` a sestavuje z nich kompletní system prompt pro agenta.
+Tento modul načítá všechny steering files z `codefender/steering/` a sestavuje z nich kompletní system prompt pro agenta.
 
 **Funkce:**
 - `load_steering_files()` - načte všechny .md soubory ze steering složky
@@ -17,7 +17,7 @@ Tento modul načítá všechny steering files z `.kiro/steering/` a sestavuje z 
 3. `vulnerabilities-db.md` - znalostní báze bezpečnostních slabin
 4. `output-format.md` - požadovaný formát výstupu
 
-### 2. Upraven `agent/tools/llm_review.py`
+### 2. Upraven `codefender/agent/tools/llm_review.py`
 
 - Import `steering_loader` modulu
 - Funkce `create_analysis_prompt()` nyní používá `build_system_prompt()`
@@ -25,7 +25,7 @@ Tento modul načítá všechny steering files z `.kiro/steering/` a sestavuje z 
 - Agent se řídí workflow z `workflow-postup.md`
 - Agent používá znalostní bázi z `vulnerabilities-db.md`
 
-### 3. Upraven `agent/graph.py`
+### 3. Upraven `codefender/agent/graph.py`
 
 - Funkce `generate_report_node()` nyní formátuje výstup přesně podle `output-format.md`
 - Report obsahuje:
@@ -50,7 +50,7 @@ Tento modul načítá všechny steering files z `.kiro/steering/` a sestavuje z 
 
 ✅ **Konzistence** - Agent se vždy řídí stejnými pravidly  
 ✅ **Údržba** - Změna pravidel = editace steering file  
-✅ **Transparentnost** - Veškeré instrukce jsou v `.kiro/steering/`  
+✅ **Transparentnost** - Veškeré instrukce jsou v `codefender/steering/`  
 ✅ **Testovatelnost** - Lze snadno porovnat výstup s požadovaným formátem  
 
 ## Testování
@@ -58,7 +58,7 @@ Tento modul načítá všechny steering files z `.kiro/steering/` a sestavuje z 
 ### Test 1: Ověření načítání steering files
 
 ```bash
-python agent/steering_loader.py
+python codefender/agent/steering_loader.py
 ```
 
 **Očekávaný výstup:**
@@ -79,10 +79,10 @@ python agent/steering_loader.py
 ### Test 2: Analýza testovacího souboru
 
 ```bash
-python app_gradio.py
+python run.py
 ```
 
-Nahrát soubor z `test_cases/vulnerable/` a ověřit:
+Nahrát soubor z `codefender/test_cases/vulnerable/` a ověřit:
 - ✅ Report odpovídá formátu z `output-format.md`
 - ✅ Závažnosti jsou správně označeny emoji
 - ✅ Tabulka obsahuje všechny sloupce
@@ -99,7 +99,7 @@ Podle `behaviour-persona.md` by měl agent:
 ## Struktura steering files
 
 ```
-.kiro/steering/
+codefender/steering/
 ├── behaviour-persona.md    # Jak má agent komunikovat
 ├── output-format.md         # Přesný formát výstupu (šablona)
 ├── product.md               # Účel a cíl projektu
@@ -111,7 +111,7 @@ Podle `behaviour-persona.md` by měl agent:
 
 ## Přidání nového steering file
 
-1. Vytvoř nový `.md` soubor v `.kiro/steering/`
+1. Vytvoř nový `.md` soubor v `codefender/steering/`
 2. (Volitelné) Přidej YAML frontmatter:
    ```yaml
    ---
@@ -119,29 +119,29 @@ Podle `behaviour-persona.md` by měl agent:
    ---
    ```
 3. Soubor se automaticky načte při příštím spuštění
-4. Pro specifické použití upravit `steering_loader.py` funkci `build_system_prompt()`
+4. Pro specifické použití upravit `codefender/agent/steering_loader.py` funkci `build_system_prompt()`
 
 ## Troubleshooting
 
 ### Problém: Steering files se nenačítají
 
 **Řešení:**
-- Zkontroluj cestu: `.kiro/steering/*.md` musí existovat
+- Zkontroluj cestu: `codefender/steering/*.md` musí existovat
 - Ověř oprávnění ke čtení souborů
-- Spusť `agent/steering_loader.py` pro test
+- Spusť `python codefender/agent/steering_loader.py` pro test
 
 ### Problém: Agent ignoruje pravidla ze steering files
 
 **Řešení:**
-- Zkontroluj, že `llm_review.py` importuje `steering_loader`
+- Zkontroluj, že `codefender/agent/tools/llm_review.py` importuje `steering_loader`
 - Ověř, že `create_analysis_prompt()` volá `build_system_prompt()`
 - Zkontroluj délku system promptu (nesmí být prázdný)
 
 ### Problém: Report neodpovídá formátu
 
 **Řešení:**
-- Zkontroluj `generate_report_node()` v `graph.py`
-- Porovnej výstup s šablonou v `output-format.md`
+- Zkontroluj `generate_report_node()` v `codefender/agent/graph.py`
+- Porovnej výstup s šablonou v `codefender/steering/output-format.md`
 - Ověř, že emoji symboly jsou správně zakódované (UTF-8)
 
 ## Další kroky

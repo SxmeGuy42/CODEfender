@@ -1,6 +1,6 @@
 """
-Modul pro načítání steering files z .kiro/steering/.
-Steering files obsahují instrukce pro chování agenta.
+Modul pro načítání steering files z codefender/steering/.
+Steering files obsahují instrukce pro chování CODEfender agenta.
 """
 
 import os
@@ -10,12 +10,13 @@ from typing import Dict
 
 def load_steering_files() -> Dict[str, str]:
     """
-    Načte všechny steering files ze složky .kiro/steering/.
+    Načte všechny steering files ze složky codefender/steering/.
     
     Returns:
         Dictionary s názvem souboru jako klíčem a obsahem jako hodnotou.
     """
-    steering_dir = Path(__file__).parent.parent / ".kiro" / "steering"
+    # Cesta k steering složce (v codefender/steering/)
+    steering_dir = Path(__file__).parent.parent / "steering"
     
     if not steering_dir.exists():
         raise FileNotFoundError(

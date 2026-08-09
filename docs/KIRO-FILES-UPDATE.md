@@ -1,8 +1,67 @@
 # Aktualizace .kiro souborů po přechodu na Gradio
 
-## Přehled změn
+## Plán změn:
 
-Všechny soubory v `.kiro/` byly aktualizovány, aby odrážely přechod z Chainlit na Gradio. Změny byly provedeny pouze v **technických údajích** o technologiích a nástrojích. **Principy, postupy a pravidla chování agenta zůstaly nezměněny.**
+1. ✅ Přesunout steering files z `.kiro/steering/` do `config/steering/`
+2. ✅ Přesunout specs z `.kiro/specs/` do `docs/specs/`
+3. ✅ Aktualizovat `agent/steering_loader.py` aby načítal z `config/steering/`
+4. ✅ Aktualizovat všechny odkazy na steering files
+5. 🔄 Zachovat `.kiro/` pro Kiro IDE konfiguraci (hooks, agents apod.)
+
+---
+
+## Důvod změny:
+
+**Původní stav:**
+- Steering files byly v `.kiro/steering/` - tato složka je určena pro Kiro IDE
+- Kiro IDE by mohl používat tyto soubory pro své chování
+- Zbytečné prolínání konfigurací
+
+**Nový stav:**
+- Steering files jsou v `config/steering/` - jasně oddělené pro CODEfender agenta
+- `.kiro/` zůstává pro Kiro IDE specifické věci (hooks, custom agents)
+- Specs přesunuty do `docs/specs/` - jsou to dokumentační soubory pro vývojáře
+
+---
+
+## Provedené změny:
+
+### 1. Nová struktura složek
+```
+CODEfender/
+├── config/
+│   └── steering/        ← NOVĚ: Instrukce pro CODEfender agenta
+├── docs/
+│   └── specs/           ← NOVĚ: Specifikace pro vývojáře
+└── .kiro/               ← ZACHOVÁNO: Pro Kiro IDE
+```
+
+### 2. Aktualizované soubory
+
+- ✅ `agent/steering_loader.py` - načítá z `config/steering/`
+- ✅ `config/steering/structure.md` - aktualizovaná struktura
+- ✅ `README.md` - aktualizované odkazy
+- ✅ Všechny dokumentační soubory
+
+---
+
+## Pro vývojáře:
+
+**Steering files:**
+- **Umístění:** `config/steering/*.md`
+- **Účel:** Runtime instrukce pro CODEfender agenta
+- **Načítání:** Automaticky přes `agent/steering_loader.py`
+- **Editace:** Změna = okamžitý efekt na chování agenta
+
+**Specs files:**
+- **Umístění:** `docs/specs/security-web-agent/*.md`
+- **Účel:** Dokumentace požadavků, designu a tasků pro vývojáře
+- **Použití:** Referenční dokumentace, ne runtime konfigurace
+
+**Kiro IDE konfigurace:**
+- **Umístění:** `.kiro/`
+- **Účel:** Hooks, custom agents, settings pro Kiro IDE
+- **Poznámka:** Tato složka NEOVLIVŇUJE CODEfender agenta
 
 ---
 

@@ -10,10 +10,10 @@ Bezpečnostní agent pro analýzu kódu - AI-powered SAST nástroj kombinující
 # 1. Nainstaluj závislosti
 .\scripts\install.ps1
 
-# 2. Vlož API klíč do agent/graph.py (řádek ~20)
+# 2. Vlož API klíč do codefender/agent/graph.py (řádek ~20)
 
 # 3. Spusť server
-.\scripts\run-server.ps1
+python run.py
 
 # 4. Otevři http://localhost:8080
 ```
@@ -41,26 +41,33 @@ CODEfender analyzuje nahraný kód a identifikuje:
 
 ```
 CODEfender/
-├── app_gradio.py             # 🌐 Webové rozhraní (Gradio)
-├── agent/                    # 🤖 Logika AI agenta
-│   ├── graph.py              #    LangGraph orchestrace
-│   ├── state.py              #    Stavový model
-│   └── tools/                #    Nástroje pro analýzu
-│       ├── static_analysis.py    # SAST nástroje
-│       └── llm_review.py         # LLM analýza
-├── scripts/                  # 🔧 Instalační a spouštěcí skripty
-│   ├── install.ps1           #    Instalace závislostí
-│   └── run-server.ps1        #    Spuštění serveru
+├── codefender/               # 🤖 CODEfender aplikace
+│   ├── agent/                #    AI agent (LangGraph)
+│   │   ├── graph.py
+│   │   ├── state.py
+│   │   ├── steering_loader.py
+│   │   └── tools/
+│   ├── steering/             # 📋 Instrukce pro agenta
+│   │   ├── product.md
+│   │   ├── tech.md
+│   │   ├── structure.md
+│   │   ├── behaviour-persona.md
+│   │   ├── workflow-postup.md
+│   │   ├── vulnerabilities-db.md
+│   │   └── output-format.md
+│   ├── test_cases/           #    Testovací soubory
+│   ├── results/              #    Výstupy analýz
+│   └── app_gradio.py         #    Webové rozhraní
 ├── docs/                     # 📚 Dokumentace
-│   ├── START-HERE.md         #    Úvodní návod
-│   ├── SETUP.md              #    Rychlý setup
-│   └── CHANGELOG.md          #    Historie změn
-├── test_cases/               # 🧪 Testovací soubory
-│   ├── vulnerable/           #    Zranitelné kódy
-│   └── clean/                #    Bezpečné kódy
-├── .kiro/                    # ⚙️ Konfigurace Kiro IDE
-│   ├── steering/             #    Instrukce pro chování agenta
+│   ├── START-HERE.md
+│   ├── SETUP.md
+│   ├── CHANGELOG.md
 │   └── specs/                #    Specifikace projektu
+├── kiro/                     # ⚙️ Kiro IDE konfigurace
+├── scripts/                  # 🔧 Pomocné skripty
+│   ├── install.ps1
+│   └── run-server.ps1
+├── run.py                    # ▶️ Hlavní spouštěcí skript
 ├── requirements.txt          # 📦 Python závislosti
 └── package.json              # 📦 Node.js závislosti
 ```
@@ -81,7 +88,7 @@ npm install
 
 ### 2️⃣ Nastav API klíč
 
-Edituj soubor `agent/graph.py` (řádek ~20) a vlož svůj API klíč:
+Edituj soubor `codefender/agent/graph.py` (řádek ~20) a vlož svůj API klíč:
 
 ```python
 ANTHROPIC_API_KEY = "sk-ant-tvůj-klíč-zde"
@@ -109,7 +116,7 @@ Máš několik možností:
 
 #### **Možnost C: Přímo přes Python**
 ```powershell
-py app_gradio.py
+python run.py
 ```
 
 ### 4️⃣ Použití
@@ -144,10 +151,10 @@ CODEfender/
 - 📖 **[Úvodní návod](docs/START-HERE.md)** - Krok za krokem instalace a použití
 - ⚙️ **[Rychlý setup](docs/SETUP.md)** - Zkrácený návod pro zkušené uživatele
 - 📝 **[Changelog](docs/CHANGELOG.md)** - Historie změn a verzí
-- 🧠 **[Chování agenta](.kiro/steering/behaviour-persona.md)** - Styl komunikace a pravidla
-- 📊 **[Formát výstupu](.kiro/steering/output-format.md)** - Struktura reportů
-- 🔍 **[Workflow](.kiro/steering/workflow-postup.md)** - Postup analýzy
-- 🛡️ **[Databáze zranitelností](.kiro/steering/vulnerabilities-db.md)** - Katalog bezpečnostních slabin
+- 🧠 **[Chování agenta](codefender/steering/behaviour-persona.md)** - Styl komunikace a pravidla
+- 📊 **[Formát výstupu](codefender/steering/output-format.md)** - Struktura reportů
+- 🔍 **[Workflow](codefender/steering/workflow-postup.md)** - Postup analýzy
+- 🛡️ **[Databáze zranitelností](codefender/steering/vulnerabilities-db.md)** - Katalog bezpečnostních slabin
 
 ---
 
@@ -166,6 +173,9 @@ CODEfender/
 ## 📝 Použití z kódu
 
 ```python
+import sys
+sys.path.insert(0, 'codefender')
+
 from agent.graph import analyze_code
 
 # Načti soubor
@@ -187,16 +197,16 @@ print(result['report'])
 Vyzkoušej agenta na testovacích souborech:
 
 **Zranitelné soubory:**
-- `test_cases/vulnerable/python/sql_injection_01.py`
-- `test_cases/vulnerable/php/xss_01.php`
-- `test_cases/vulnerable/javascript/xss_01.js`
-- `test_cases/vulnerable/cpp/buffer_overflow_01.cpp`
+- `codefender/test_cases/vulnerable/python/sql_injection_01.py`
+- `codefender/test_cases/vulnerable/php/xss_01.php`
+- `codefender/test_cases/vulnerable/javascript/xss_01.js`
+- `codefender/test_cases/vulnerable/cpp/buffer_overflow_01.cpp`
 
 **Bezpečné soubory (kontrola false positive):**
-- `test_cases/clean/python/secure_db_01.py`
-- `test_cases/clean/php/secure_db_01.php`
-- `test_cases/clean/javascript/secure_dom_01.js`
-- `test_cases/clean/cpp/secure_string_01.cpp`
+- `codefender/test_cases/clean/python/secure_db_01.py`
+- `codefender/test_cases/clean/php/secure_db_01.php`
+- `codefender/test_cases/clean/javascript/secure_dom_01.js`
+- `codefender/test_cases/clean/cpp/secure_string_01.cpp`
 
 ## 🛑 Zastavení serveru
 
@@ -227,12 +237,12 @@ Vyzkoušej agenta na testovacích souborech:
 
 | Soubor | Účel |
 |--------|------|
-| 🧠 [behaviour-persona.md](.kiro/steering/behaviour-persona.md) | Definuje chování a styl komunikace agenta |
-| 📊 [output-format.md](.kiro/steering/output-format.md) | Přesný formát výstupních reportů |
-| 🔍 [workflow-postup.md](.kiro/steering/workflow-postup.md) | Krok-za-krokem postup analýzy |
-| 🛡️ [vulnerabilities-db.md](.kiro/steering/vulnerabilities-db.md) | Katalog bezpečnostních slabin a řešení |
-| 🎯 [product.md](.kiro/steering/product.md) | Účel a cíl projektu |
-| 🏗️ [structure.md](.kiro/steering/structure.md) | Struktura repozitáře |
-| ⚙️ [tech.md](.kiro/steering/tech.md) | Technologický stack |
+| 🧠 [behaviour-persona.md](codefender/steering/behaviour-persona.md) | Definuje chování a styl komunikace agenta |
+| 📊 [output-format.md](codefender/steering/output-format.md) | Přesný formát výstupních reportů |
+| 🔍 [workflow-postup.md](codefender/steering/workflow-postup.md) | Krok-za-krokem postup analýzy |
+| 🛡️ [vulnerabilities-db.md](codefender/steering/vulnerabilities-db.md) | Katalog bezpečnostních slabin a řešení |
+| 🎯 [product.md](codefender/steering/product.md) | Účel a cíl projektu |
+| 🏗️ [structure.md](codefender/steering/structure.md) | Struktura repozitáře |
+| ⚙️ [tech.md](codefender/steering/tech.md) | Technologický stack |
 
-**Jak to funguje:** Agent automaticky načítá všechny steering files při spuštění a řídí se jimi během analýzy. Pro více informací viz [STEERING-INTEGRATION.md](docs/STEERING-INTEGRATION.md).
+**Jak to funguje:** Agent automaticky načítá všechny steering files z `codefender/steering/` při spuštění a řídí se jimi během analýzy. Pro více informací viz [STEERING-INTEGRATION.md](docs/STEERING-INTEGRATION.md).

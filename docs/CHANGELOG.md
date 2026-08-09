@@ -1,10 +1,81 @@
 # 📝 Changelog - CODEfender
 
+## Verze 3.1 - Steering do codefender/ (2026-08-09)
+
+### 🔄 Změněno
+- **Steering files přesunuty:** `steering/` → `codefender/steering/`
+- **Důvod:** Logicky patří k CODEfender aplikaci, čistší root struktura
+
+### 📝 Aktualizace
+- ✅ `codefender/agent/steering_loader.py` - změněna cesta na `codefender/steering/`
+- ✅ `codefender/steering/structure.md` - nová struktura projektu
+- ✅ `README.md` - aktualizovány odkazy na steering files
+- ✅ Všechny dokumentační soubory
+
+### 🎯 Výhody
+- Čistší root (méně top-level složek)
+- Steering files logicky součástí aplikace
+- Snadnější distribuce celé `codefender/` složky
+
+---
+
+## Verze 3.0 - Finální top-level struktura (2026-08-09)
+
+### 🔄 Změněno
+- **Kompletní reorganizace do top-level složek**
+- **CODEfender aplikace:** `agent/`, `test_cases/`, `results/`, `app_gradio.py` → `codefender/`
+- **Steering files:** `config/steering/` → `steering/` (jasně viditelná top-level složka)
+- **Kiro IDE:** `.kiro/` → `kiro/` (bez tečky, viditelná složka)
+
+### ✅ Přidáno
+- ✅ **`run.py`** - hlavní spouštěcí skript v root
+- ✅ **`kiro/README.md`** - vysvětlení účelu kiro složky
+- ✅ **`docs/FINAL-STRUCTURE.md`** - dokumentace finální struktury
+
+### ❌ Odstraněno
+- ❌ `.kiro/` (přesunuto do `kiro/`)
+- ❌ Staré duplikované složky v root (`agent/`, `config/`, `test_cases/`, `results/`)
+
+### 🎯 Důvod
+- Jasná top-level organizace
+- Okamžitě viditelné účely složek
+- `steering/` jasně viditelná pro editaci
+- `codefender/` uzavřená aplikace
+- `kiro/` viditelná (ne skrytá s tečkou)
+
+### 📝 Aktualizace
+- ✅ `codefender/agent/steering_loader.py` - načítá z `steering/`
+- ✅ `steering/structure.md` - nová struktura
+- ✅ `README.md` - nové cesty
+- ✅ `scripts/run-server.ps1` - spouští `run.py`
+
+---
+
+## Verze 2.2 - Reorganizace projektu (2026-08-09)
+
+### 🔄 Změněno
+- **Steering files přesunuty:** `.kiro/steering/` → `config/steering/`
+- **Specs přesunuty:** `.kiro/specs/` → `docs/specs/`
+- **`agent/steering_loader.py`** - aktualizována cesta k steering files
+- **`config/steering/structure.md`** - aktualizována struktura projektu
+- **README.md** - aktualizovány všechny odkazy na steering files a specs
+
+### 📝 Dokumentace
+- ✅ **[PROJECT-REORGANIZATION.md](PROJECT-REORGANIZATION.md)** - kompletní popis reorganizace
+- ✅ **[KIRO-FILES-UPDATE.md](KIRO-FILES-UPDATE.md)** - aktualizován s informací o nové struktuře
+
+### 🎯 Důvod
+- Jasné oddělení: `config/` pro CODEfender, `.kiro/` pro Kiro IDE
+- Steering files nyní jasně patří CODEfender agentovi
+- Specs v `docs/` jako dokumentace pro vývojáře
+
+---
+
 ## Verze 2.1 - Integrace Steering Files (2026-08-09)
 
 ### ✅ Přidáno
 - **`agent/steering_loader.py`** - modul pro automatické načítání steering files
-- Funkce `load_steering_files()` - načítá všechny .md soubory z `.kiro/steering/`
+- Funkce `load_steering_files()` - načítá všechny .md soubory ze steering složky
 - Funkce `build_system_prompt()` - sestavuje kompletní system prompt pro LLM
 - **[STEERING-INTEGRATION.md](STEERING-INTEGRATION.md)** - dokumentace integrace
 
