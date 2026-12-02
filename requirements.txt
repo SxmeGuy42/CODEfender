@@ -1,12 +1,6 @@
-# CODEfender - Python Dependencies
-#
-# Agenta poskytuje Kiro CLI (kiro-cli), ne Python knihovna.
-# Instalace kiro-cli (Windows 11, PowerShell):
-#     irm 'https://cli.kiro.dev/install.ps1' | iex
-
-# Desktopové GUI (Qt 6)
+# Desktopová aplikace (GUI)
 PySide6==6.11.1
 
-# SAST nástroje, které agent volá při analýze
+# SAST nástroje agenta při analýze
 bandit>=1.7.5
 semgrep>=1.45.0

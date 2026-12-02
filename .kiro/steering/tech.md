@@ -25,10 +25,17 @@ inclusion: always
 #### **Desktopové rozhraní (frontend)**
 
 * **PySide6 (Qt 6)** – nativní desktopová aplikace, žádný webový server ani prohlížeč.
-* **`codefender/app.py`** – vstupní bod GUI: chatovací okno, vstup textu, vložení souboru, výběr modelu.
+* **`codefender/app.py`** – vstupní bod GUI: chatovací okno, vstup textu, vložení souboru, výběr modelu, přizpůsobení vzhledu.
+* **`codefender/crt_overlay.py`** – překryvný widget nad chatem: vignette (radial gradient) + scan-line efekt kopírující tvar CRT přes clip path.
+* **`codefender/ui_theme.py`** – 4 barevné palety (Fosforová zelená / Amber / Ledová modrá / Vintage bílá), `build_qss()` / `build_chat_css()` skládají QSS pro aktuální paletu a velikost fontu (10-22 px).
 * **`QTextBrowser.setMarkdown()`** – renderování reportů včetně tabulek nálezů podle `output-format.md`.
-* **Qt Style Sheets (QSS)** – vzhled aplikace (retro CRT terminál: béžový rám, černá obrazovka, zelený monospace text).
-* Aplikace se spouští lokálně příkazem `python run.py`.
+* **Qt Style Sheets (QSS)** – vzhled aplikace (retro CRT terminál: béžový rám, tmavá obrazovka, fosforový monospace text).
+* **Přizpůsobení vzhledu** – popup `SettingsDialog` (barva CRT, velikost písma, síla vignette) s live preview.
+* **Práce s reportem** – tlačítka `KOPÍROVAT` (poslední odpověď do schránky) a `EXPORT` (celá konverzace do `.txt`/`.md`).
+* **Drag & drop** – přetažením souboru/složky do okna se přílohy načtou.
+* **Okno ÚČET** (`codefender/account_dialog.py` + `codefender/kiro_setup.py`) – instalace Kiro CLI (oficiální MSI ověřené SHA-256) a přihlášení přes `kiro-cli login` bez terminálu.
+* **Ikona** – kreslená kódem v `codefender/app_icon.py`, pro `.exe` ji `scripts/build_assets.py` převede na `.ico` (Pillow).
+* Aplikace se spouští jako `CODEfender.exe` (PyInstaller, `scripts/build-exe.ps1`), ze zdrojáků příkazem `py run.py`.
 
 
 
@@ -36,7 +43,7 @@ inclusion: always
 
 * Model **volí uživatel v aplikaci** z rozbalovacího seznamu; seznam se načítá dynamicky z ACP session.
 * Přepnutí modelu se provádí ACP metodou `session/set_model` – bez zásahu do kódu nebo konfigurace.
-* Přístup k modelům zajišťuje Kiro (přihlášení přes `kiro-cli`), aplikace nespravuje žádné API klíče.
+* Přístup k modelům zajišťuje Kiro (přihlášení přes `kiro-cli`), aplikace nespravuje žádné API klíče. Kiro nemá veřejné API pro modely, proto je `kiro-cli` nutnou součástí i v `.exe` verzi.
 
 
 
@@ -79,7 +86,7 @@ npm install --save-dev eslint eslint-plugin-security eslint-plugin-no-secrets
 
 * **`codefender/test_cases/vulnerable/`** – kódy s úmyslně vloženými chybami.
 * **`codefender/test_cases/clean/`** – kódy bez chyb, pro ověření míry falešných poplachů.
-* **`codefender/results/`** – výstupy testování a metriky (přesnost, rychlost, počet false positive/negative).
+* Výstupy testování se generují dočasně (skripty `_diag_*.py` → `_*_out.txt` v root), ne do trvalé složky.
 
 
 

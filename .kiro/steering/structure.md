@@ -27,8 +27,13 @@ CODEfender/
 │
 ├── codefender/                      # 🖥️ Desktopová aplikace (GUI klient)
 │   ├── acp_client.py                # ACP klient – komunikace s `kiro-cli acp`
-│   ├── app.py                       # PySide6 GUI – chat, soubor, výběr modelu
-│   ├── ui_theme.py                  # QSS styl (retro CRT terminál)
+│   ├── app.py                       # PySide6 GUI – chat, soubor, model, settings
+│   ├── account_dialog.py            # Okno ÚČET – instalace Kiro CLI, přihlášení
+│   ├── kiro_setup.py                # Instalace MSI, kiro-cli login/logout bez terminálu
+│   ├── paths.py                     # Cesty pro vývoj i .exe verzi
+│   ├── app_icon.py                  # Ikona aplikace kreslená kódem
+│   ├── ui_theme.py                  # 4 barevné palety, build_qss/build_chat_css
+│   ├── crt_overlay.py               # CRT overlay – vignette + scan-line efekt
 │   ├── test_cases/                  # Testovací soubory
 │   │   ├── vulnerable/              # Zranitelné kódy
 │   │   │   ├── python/
@@ -42,20 +47,23 @@ CODEfender/
 │   │       ├── javascript/
 │   │       ├── cpp/
 │   │       └── sql/
-│   └── results/                     # Výstupy testování a metriky
 │
 ├── docs/                            # 📚 Dokumentace projektu
-│   └── specs/                       # Specifikace (pro vývojáře)
+│   ├── PROJECT-STRUCTURE.md
+│   └── ACP-COMMUNICATION.md
 │
 ├── scripts/                         # 🔧 Pomocné skripty
-│   ├── install.ps1
-│   └── run-app.ps1
+│   ├── install.ps1                  # Instalace Python závislostí
+│   ├── run-app.ps1                  # Spuštění ze zdrojáků
+│   ├── build-exe.ps1                # Sestavení CODEfender.exe + ZIP
+│   └── build_assets.py              # Ikona .ico + informace o verzi pro .exe
 │
+├── codefender.spec                  # PyInstaller konfigurace .exe
 ├── run.py                           # ▶️ Hlavní spouštěcí skript aplikace
 ├── .gitignore
 ├── requirements.txt                 # 📦 Python závislosti
-├── package.json                     # 📦 Node.js závislosti (ESLint toolchain)
-└── README.md                        # 📖 Hlavní dokumentace
+├── requirements-build.txt           # 📦 Nástroje pro sestavení .exe
+└── package.json                     # 📦 Node.js závislosti (ESLint toolchain)
 
 
 
@@ -70,8 +78,9 @@ CODEfender/
 
 #### **Kde se ukládají výstupy**
 
-* Finální reporty a metriky testování patří do `codefender/results/`
-* Analyzovaný vložený text se ukládá do systémového temp adresáře a po analýze se maže
+* Reporty agenta se zobrazují přímo v GUI chatu – nejsou trvale ukládané.
+* Analyzovaný vložený text/soubory se dočasně zpracovávají v paměti nebo systémovém temp adresáři agenta.
+* Výstupy testování (pokud se provádí) se generují dočasně a nejsou součástí běžného použití aplikace.
 
 
 
@@ -102,5 +111,9 @@ CODEfender/
 * Nový jazyk → rozšíření `.kiro/steering/vulnerabilities-db.md` + testovací soubory v `codefender/test_cases/`
 * Změna chování agenta → editace příslušného souboru v `.kiro/steering/`
 * Změna GUI → `codefender/app.py`, styl v `codefender/ui_theme.py`
+* Nová barevná paleta → přidat záznam do `THEMES` dict v `codefender/ui_theme.py`
+* CRT efekt → `codefender/crt_overlay.py`
+* Instalace / přihlášení Kiro CLI → `codefender/kiro_setup.py`, okno v `codefender/account_dialog.py`
+* Ikona → `codefender/app_icon.py`, sestavení `.exe` → `scripts/build-exe.ps1` + `codefender.spec`
 * Kiro hook → `.kiro/hooks/`
 * Dokumentace → `docs/`

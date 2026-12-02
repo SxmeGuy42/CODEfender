@@ -18,30 +18,73 @@ CODEfender/
 │   └── hooks/                      #   Kiro hooks (volitelné)
 │
 ├── codefender/                     # Desktopová aplikace (jen GUI klient)
-│   ├── __init__.py
-│   ├── app.py                      #   PySide6 okno, chat, výběr modelu
+│   ├── __init__.py                 #   __version__
+│   ├── app.py                      #   PySide6 okno, chat, výběr modelu, settings
+│   ├── account_dialog.py           #   okno ÚČET – instalace Kiro CLI, přihlášení
+│   ├── kiro_setup.py               #   instalace MSI, kiro-cli login/logout bez terminálu
 │   ├── acp_client.py               #   JSON-RPC klient pro kiro-cli acp
-│   ├── ui_theme.py                 #   QSS styl (CRT terminál)
-│   ├── test_cases/
-│   │   ├── vulnerable/{python,php,javascript,cpp,sql}/
-│   │   └── clean/{python,php,javascript,cpp,sql}/
-│   └── results/                    #   výstupy testování a metriky
+│   ├── paths.py                    #   cesty pro vývoj i .exe (%LOCALAPPDATA%\CODEfender)
+│   ├── app_icon.py                 #   ikona aplikace kreslená kódem
+│   ├── ui_theme.py                 #   QSS styl + 4 palety (green/amber/blue/white)
+│   ├── crt_overlay.py              #   overlay widget (vignette + scan-line efekt)
+│   └── test_cases/
+│       ├── vulnerable/{python,php,javascript,cpp,sql}/
+│       └── clean/{python,php,javascript,cpp,sql}/
 │
 ├── docs/
-│   ├── START-HERE.md
-│   ├── SETUP.md
 │   ├── PROJECT-STRUCTURE.md        #   tento soubor
-│   └── CHANGELOG.md
+│   └── ACP-COMMUNICATION.md
 │
 ├── scripts/
-│   ├── install.ps1
-│   └── run-app.ps1
+│   ├── install.ps1                 #   závislosti pro běh ze zdrojáků
+│   ├── run-app.ps1                 #   spuštění ze zdrojáků
+│   ├── build-exe.ps1               #   sestavení CODEfender.exe + ZIP
+│   └── build_assets.py             #   ikona .ico + informace o verzi pro .exe
 │
+├── results/                        # Výstupy testování (metriky, csv)
+│   └── .gitkeep                    #   složka je ignorována v gitu
+│
+├── codefender.spec                 # PyInstaller konfigurace .exe
 ├── run.py
 ├── requirements.txt
-├── package.json
-└── README.md
+├── requirements-build.txt          # PyInstaller + Pillow (jen pro sestavení)
+└── package.json
 ```
+
+---
+
+## Spuštění aplikace
+
+```
+ start (CODEfender.exe nebo py run.py)
+    │
+    ├─ .exe: zkopíruje přibalené .kiro/ do %LOCALAPPDATA%\CODEfender\workspace
+    │        (jen když se obsah změnil; agent-vulnerabilities-db.md zůstává)
+    ▼
+ najde kiro-cli? ── ne ──► okno ÚČET → NAINSTALOVAT KIRO CLI
+    │ ano                          (manifest → MSI → SHA-256 → msiexec /passive)
+    ▼
+ kiro-cli whoami OK? ── ne ──► okno ÚČET → PŘIHLÁSIT SE (kiro-cli login → prohlížeč)
+    │ ano                                  nebo PŘIHLÁSIT KÓDEM (device flow)
+    ▼
+ kiro-cli acp --agent codefender → initialize → session/new → chat
+```
+
+Agent se spouští až s přihlášeným účtem, jinak by první analýza skončila nejasným `Internal error`. Po přihlášení nebo odhlášení v okně ÚČET se proces `kiro-cli acp` spustí znovu.
+
+---
+
+## Zabalená aplikace (.exe)
+
+| | Ze zdrojáků | `CODEfender.exe` |
+|---|---|---|
+| Spuštění | `py run.py` | dvojklik, Python není potřeba |
+| Pracovní adresář agenta (`cwd` pro kiro-cli) | kořen repozitáře | `%LOCALAPPDATA%\CODEfender\workspace` |
+| Pravidla agenta | `.kiro/` v repozitáři | kopie přibalených `.kiro/agents` a `.kiro/steering` |
+| Výchozí složka pro soubory a export | repozitář | Dokumenty |
+| Log | konzole | `%LOCALAPPDATA%\CODEfender\codefender.log` |
+
+Sestavení: `.\scripts\build-exe.ps1` (PyInstaller, onedir, bez konzole, bez UPX). Výsledek je `dist\CODEfender\` + `dist\CODEfender-<verze>-win64.zip`. Kopie `.kiro/` mimo instalační složku je nutná, protože PyInstaller rozbaluje data do složky jen pro čtení a agent do `agent-vulnerabilities-db.md` zapisuje.
 
 ---
 
@@ -144,3 +187,21 @@ Podobně `resource` ContentBlock se posílá jen když agent hlásí `promptCapa
 | Velikost vstupu | max 1 MB na soubor, jen textový UTF-8 |
 
 Analyzovaný kód se **nespouští** – jde o statickou analýzu.
+
+---
+
+## Uživatelské rozhraní (GUI)
+
+Kromě chatu a přílohy má okno několik doplňkových prvků:
+
+| Prvek | Kde | Účel |
+|-------|-----|------|
+| Ikona ⚙ | pravý horní roh | otevře popup `Přizpůsobení` (barva CRT, velikost písma 10-22 px, síla vignette 0-100 %) |
+| 💳 kredity | vedle status baru | kumulativní spotřeba za session z `_kiro.dev/metadata` |
+| `KOPÍROVAT` | tlačítková lišta | poslední odpověď agenta → schránka |
+| `EXPORT` | tlačítková lišta | celá konverzace → `.txt` / `.md` s časovým razítkem |
+| CRT overlay | přes chat browser | vignette (radial gradient) + scan lines, clip path kopíruje `border-radius` |
+| Animovaný spinner | status bar | `[|] [/] [-] [\]` během analýzy, 100 ms interval |
+| Drag & drop | celé okno | přetažením souboru/složky se přílohy načtou |
+
+Vzhled řídí `codefender/ui_theme.py` (build_qss/build_chat_css) + `codefender/crt_overlay.py`. Přepnutí tématu za běhu volá `MainWindow.apply_theme()`, přebuduje QSS.

@@ -1,12 +1,9 @@
 """
-ACP klient pro komunikaci s Kiro agentem.
+ACP klient - transportní vrstva mezi GUI a Kiro agentem.
 
-Spouští `kiro-cli acp --agent codefender` jako podproces a komunikuje s ním
-přes JSON-RPC 2.0 (newline-delimited JSON) na stdin/stdout.
-
-Agent se řídí steering files z `.kiro/steering/` a definicí v
-`.kiro/agents/codefender.json` – veškerá logika analýzy je na straně Kira,
-tento modul je pouze transportní vrstva.
+Spustí `kiro-cli acp --agent codefender` jako podproces a komunikuje s ním
+JSON-RPC 2.0 (newline-delimited) přes stdin/stdout. Logika analýzy je na
+straně Kira (řídí ji steering files v .kiro/steering/), tady je jen roura.
 """
 
 from __future__ import annotations
@@ -21,16 +18,18 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
+from . import __version__
+
 # ─────────────────────────────────────────────────────────────
 # Konstanty protokolu
 # ─────────────────────────────────────────────────────────────
 
 PROTOCOL_VERSION = 1
 CLIENT_NAME = "codefender-desktop"
-CLIENT_VERSION = "4.0.0"
+CLIENT_VERSION = __version__
 AGENT_NAME = "codefender"
 
-# Kategorie config option, která reprezentuje výběr modelu (ACP spec)
+# kategorie config option, kterou ACP používá pro výběr modelu
 MODEL_CATEGORY = "model"
 
 
@@ -49,7 +48,7 @@ class KiroCliNotFoundError(AcpError):
 
 @dataclass
 class ModelOption:
-    """Jedna volba modelu, kterou nabízí agent."""
+    """Jeden model, který agent nabízí."""
 
     id: str
     name: str
@@ -58,7 +57,7 @@ class ModelOption:
 
 @dataclass
 class ModelSelector:
-    """Config option kategorie `model` – seznam modelů a aktuální volba."""
+    """Config option kategorie `model` - seznam voleb + aktuální hodnota."""
 
     option_id: str
     label: str
@@ -68,7 +67,7 @@ class ModelSelector:
 
 @dataclass
 class PermissionOption:
-    """Volba, kterou agent nabízí při žádosti o povolení."""
+    """Volba, kterou agent nabídne při žádosti o povolení nástroje."""
 
     option_id: str
     name: str
@@ -84,17 +83,22 @@ def find_kiro_cli() -> str | None:
     """
     Najde spustitelný `kiro-cli`.
 
-    Hledá nejdřív v PATH, potom na běžných instalačních cestách
-    (IDE často nedědí PATH shellu).
+    Nejdřív PATH, pak obvyklé instalační cesty - aplikace spuštěná z plochy
+    nemusí mít PATH nastavené a po instalaci z aplikace se PATH běžícího
+    procesu neobnoví.
     """
     found = shutil.which("kiro-cli")
     if found:
         return found
 
     local_app = os.environ.get("LOCALAPPDATA", "")
+    program_files = os.environ.get("ProgramFiles", "")
     home = Path.home()
 
     candidates = [
+        # oficiální MSI: pro uživatele (výchozí) a pro celý systém
+        Path(local_app) / "Kiro-Cli" / "kiro-cli.exe" if local_app else None,
+        Path(program_files) / "Kiro-Cli" / "kiro-cli.exe" if program_files else None,
         home / ".local" / "bin" / "kiro-cli.exe",
         home / ".local" / "bin" / "kiro-cli",
         home / ".kiro" / "bin" / "kiro-cli.exe",
@@ -113,31 +117,32 @@ def find_kiro_cli() -> str | None:
 INSTALL_HINT = (
     "kiro-cli nebyl nalezen.\n\n"
     "CODEfender používá jako agenta Kiro, které běží přes `kiro-cli acp`.\n"
-    "Nainstaluj Kiro CLI (Windows 11, PowerShell):\n\n"
-    "    irm 'https://cli.kiro.dev/install.ps1' | iex\n\n"
-    "Po instalaci se přihlas příkazem `kiro-cli login` a aplikaci spusť znovu."
+    "Klikni v aplikaci na ÚČET → NAINSTALOVAT KIRO CLI.\n\n"
+    "Ručně (PowerShell):\n\n"
+    "    irm 'https://cli.kiro.dev/install.ps1' | iex"
 )
 
 LOGIN_HINT = (
     "kiro-cli není přihlášený, takže agent nemůže volat model.\n\n"
-    "Přihlas se v terminálu:\n\n"
-    "    kiro-cli login\n\n"
-    "Přihlášení otevře prohlížeč. Po dokončení spusť aplikaci znovu.\n"
-    "Stav přihlášení zkontroluješ příkazem `kiro-cli whoami`."
+    "Klikni v aplikaci na ÚČET → PŘIHLÁSIT SE. Otevře se prohlížeč,\n"
+    "terminál není potřeba.\n\n"
+    "Ručně (terminál):  kiro-cli login"
 )
 
 
 def check_login(cli_path: str | None) -> tuple[bool, str]:
     """
-    Zjistí, zda je kiro-cli přihlášený (`kiro-cli whoami`).
+    Ověří přihlášení přes `kiro-cli whoami`.
 
-    Vrací (přihlášen, popis). Bez přihlášení agent nedokáže volat model.
+    Bez přihlášení agent selže na volání modelu - lepší to zjistit hned.
+    Vrací (přihlášen, popis).
     """
     if not cli_path:
         return False, "kiro-cli nenalezen"
 
     creationflags = 0
     if sys.platform == "win32":
+        # potlač black console window u GUI aplikace
         creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
     try:
@@ -150,7 +155,7 @@ def check_login(cli_path: str | None) -> tuple[bool, str]:
             errors="replace",
             creationflags=creationflags,
         )
-    except Exception as exc:  # noqa: BLE001 - diagnostika, nesmí shodit aplikaci
+    except Exception as exc:  # noqa: BLE001 - diagnostika, nesmí shodit app
         return False, f"whoami selhalo: {exc}"
 
     detail = (result.stdout or result.stderr or "").strip()
@@ -164,10 +169,10 @@ def check_login(cli_path: str | None) -> tuple[bool, str]:
 
 class AcpClient:
     """
-    Klient pro Kiro ACP agenta.
+    Klient Kiro ACP agenta.
 
-    Callbacky jsou volané z čtecího vlákna – GUI si je musí přehodit
-    do svého vlákna (v PySide6 přes signály).
+    Callbacky se volají z reader threadu - GUI si je musí přehodit do svého
+    vlákna (v PySide6 přes signály, viz AcpBridge v app.py).
     """
 
     def __init__(
@@ -185,6 +190,7 @@ class AcpClient:
         self._stderr_reader: threading.Thread | None = None
         self._write_lock = threading.Lock()
 
+        # JSON-RPC request bookkeeping - id → event/výsledek/chyba
         self._next_id = 0
         self._id_lock = threading.Lock()
         self._pending: dict[int, threading.Event] = {}
@@ -193,6 +199,7 @@ class AcpClient:
 
         self.session_id: str | None = None
         self.model_selector: ModelSelector | None = None
+        # fallback pole `models` u starších/Kiro-specifických odpovědí
         self._legacy_models: list[ModelOption] = []
         self._legacy_current_model: str | None = None
         self.agent_info: dict[str, Any] = {}
@@ -200,7 +207,7 @@ class AcpClient:
         self.prompt_capabilities: dict[str, Any] = {}
         self._stderr_tail: list[str] = []
 
-        # Callbacky (nastavuje GUI)
+        # callbacky - nastavuje si GUI
         self.on_text: Callable[[str], None] = lambda _text: None
         self.on_tool_call: Callable[[str, str], None] = lambda _name, _status: None
         self.on_turn_end: Callable[[str], None] = lambda _reason: None
@@ -209,11 +216,19 @@ class AcpClient:
         )
         self.on_models_changed: Callable[[], None] = lambda: None
         self.on_log: Callable[[str], None] = lambda _msg: None
+        self.on_credits_changed: Callable[[], None] = lambda: None
+
+        # Kumulativní spotřeba kreditů za session. Kiro-cli 2.16.2 nemá
+        # žádný dotaz na zbývající zůstatek (whoami/profile ho nevrací a
+        # ACP nemá "balance" metodu) - jediné dostupné číslo je spotřeba
+        # za jednotlivý tah v notifikaci _kiro.dev/metadata. Sčítáme.
+        self.session_credits_used: float = 0.0
+        self.credit_unit: str = "credits"
 
     # ── životní cyklus ────────────────────────────────────────
 
     def start(self) -> None:
-        """Spustí `kiro-cli acp` jako podproces."""
+        """Nastartuje `kiro-cli acp` jako podproces."""
         if not self.cli_path:
             raise KiroCliNotFoundError(INSTALL_HINT)
 
@@ -223,7 +238,7 @@ class AcpClient:
 
         creationflags = 0
         if sys.platform == "win32":
-            # Neotevírej konzolové okno u GUI aplikace
+            # bez tohohle vyskočí konzolové okno vedle GUI
             creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
         try:
@@ -248,7 +263,7 @@ class AcpClient:
         self._stderr_reader.start()
 
     def stop(self) -> None:
-        """Ukončí podproces."""
+        """Ukončí podproces (best effort)."""
         proc = self._proc
         self._proc = None
         if not proc:
@@ -262,6 +277,7 @@ class AcpClient:
             proc.terminate()
             proc.wait(timeout=5)
         except Exception:
+            # když se nechce ukončit sám, zabij
             try:
                 proc.kill()
             except Exception:
@@ -286,7 +302,7 @@ class AcpClient:
                 raise AcpError(f"Spojení s kiro-cli bylo přerušeno: {exc}") from exc
 
     def _request(self, method: str, params: dict[str, Any] | None = None, timeout: float = 300.0) -> Any:
-        """Odešle request a počká na odpověď."""
+        """Pošle request, počká na odpověď stejným id."""
         with self._id_lock:
             request_id = self._next_id
             self._next_id += 1
@@ -333,6 +349,7 @@ class AcpClient:
     # ── čtecí smyčky ──────────────────────────────────────────
 
     def _read_loop(self) -> None:
+        """Čte stdout, parsuje JSON-RPC zprávy, dispatchuje je."""
         proc = self._proc
         if not proc or not proc.stdout:
             return
@@ -344,7 +361,7 @@ class AcpClient:
                 try:
                     msg = json.loads(line)
                 except json.JSONDecodeError:
-                    # kiro-cli může vypsat i ne-JSON řádek
+                    # občas kiro-cli vypíše ne-JSON řádek (log, welcome...)
                     self.on_log(f"[acp] nečitelný řádek: {line[:200]}")
                     continue
                 try:
@@ -354,12 +371,13 @@ class AcpClient:
         except Exception as exc:
             self.on_log(f"[acp] čtení stdout skončilo: {exc}")
         finally:
-            # Uvolni všechny čekající requesty, aby GUI nezatuhlo
+            # když padne kiro-cli, probud všechny čekající requesty ať GUI netuhne
             for rid, event in list(self._pending.items()):
                 self._errors[rid] = {"message": "kiro-cli ukončil spojení."}
                 event.set()
 
     def _read_stderr(self) -> None:
+        """Sbírá stderr do ring bufferu pro diagnostiku."""
         proc = self._proc
         if not proc or not proc.stderr:
             return
@@ -369,6 +387,7 @@ class AcpClient:
                 if not line:
                     continue
                 self._stderr_tail.append(line)
+                # drž jen posledních 40 řádků
                 del self._stderr_tail[:-40]
                 self.on_log(f"[kiro-cli] {line}")
         except Exception:
@@ -378,7 +397,7 @@ class AcpClient:
         return "\n".join(self._stderr_tail[-15:])
 
     def _dispatch(self, msg: dict[str, Any]) -> None:
-        # Odpověď na náš request
+        # odpověď na náš request (má id + result/error)
         if "id" in msg and ("result" in msg or "error" in msg):
             rid = msg["id"]
             if isinstance(rid, int) and rid in self._pending:
@@ -391,12 +410,12 @@ class AcpClient:
 
         method = msg.get("method")
 
-        # Request od agenta -> musíme odpovědět
+        # request od agenta - musíme odpovědět
         if "id" in msg and method:
             self._handle_agent_request(msg["id"], method, msg.get("params") or {})
             return
 
-        # Notifikace od agenta
+        # notifikace od agenta - jen si ji zpracujeme
         if method:
             self._handle_agent_notification(method, msg.get("params") or {})
 
@@ -407,7 +426,7 @@ class AcpClient:
             self._handle_read_text_file(request_id, params)
 
         elif method == "fs/write_text_file":
-            # Zápis je záměrně zakázaný – CODEfender kód needituje na disku
+            # zápis je záměrně zakázaný - CODEfender do souborů nezasahuje
             self._respond_error(request_id, -32601, "Zápis do souborů není povolen.")
 
         elif method == "session/request_permission":
@@ -433,6 +452,7 @@ class AcpClient:
             if not path.is_absolute():
                 path = self.workspace / path
             text = path.read_text(encoding="utf-8", errors="replace")
+            # volitelný slice řádků (line + limit)
             line = params.get("line")
             limit = params.get("limit")
             if line is not None or limit is not None:
@@ -445,7 +465,7 @@ class AcpClient:
             self._respond_error(request_id, -32000, f"Nelze přečíst '{raw_path}': {exc}")
 
     def respond_permission(self, request_id: Any, option_id: str | None) -> None:
-        """Odpoví na žádost o povolení. `None` = zamítnuto/zrušeno."""
+        """Odpověď na žádost o povolení. None = zamítnuto/zrušeno."""
         if option_id:
             outcome = {"outcome": "selected", "optionId": option_id}
         else:
@@ -455,6 +475,10 @@ class AcpClient:
     # ── obsluha notifikací agenta ─────────────────────────────
 
     def _handle_agent_notification(self, method: str, params: dict[str, Any]) -> None:
+        if method == "_kiro.dev/metadata":
+            self._handle_kiro_metadata(params)
+            return
+
         if method not in ("session/update", "session/notification"):
             return
 
@@ -462,10 +486,11 @@ class AcpClient:
         kind = update.get("sessionUpdate") or update.get("type") or ""
 
         if kind in ("agent_message_chunk", "AgentMessageChunk"):
+            # streamovaný text z agenta - pošli ho do GUI
             self.on_text(_content_to_text(update.get("content")))
 
         elif kind in ("agent_thought_chunk", "AgentThoughtChunk"):
-            # Interní uvažování agenta se do reportu nepromítá
+            # vnitřní úvahy agenta zahodíme (steering to zakazuje do reportu)
             pass
 
         elif kind in ("tool_call", "ToolCall", "tool_call_update", "ToolCallUpdate"):
@@ -480,6 +505,25 @@ class AcpClient:
         elif kind in ("turn_end", "TurnEnd"):
             self.on_turn_end(str(update.get("stopReason", "end_turn")))
 
+    def _handle_kiro_metadata(self, params: dict[str, Any]) -> None:
+        """
+        Kiro-specifická notifikace `_kiro.dev/metadata`.
+
+        Nese `meteringUsage` s cenou jen za PROBĚHLÝ tah (zbývající
+        kredity API nedává), takže hodnoty pouze sčítáme.
+        """
+        usage = params.get("meteringUsage")
+        if not usage:
+            return
+        changed = False
+        for entry in usage:
+            if entry.get("unit") == "credit":
+                self.session_credits_used += float(entry.get("value", 0.0))
+                self.credit_unit = entry.get("unitPlural", "credits")
+                changed = True
+        if changed:
+            self.on_credits_changed()
+
     # ── ACP metody ────────────────────────────────────────────
 
     def initialize(self) -> dict[str, Any]:
@@ -490,7 +534,7 @@ class AcpClient:
                 "clientCapabilities": {
                     "fs": {
                         "readTextFile": True,
-                        # Zápis nepovolujeme – agent nemá měnit soubory uživatele
+                        # zápis nepovolujeme ani na úrovni protokolu
                         "writeTextFile": False,
                     },
                     "terminal": False,
@@ -508,7 +552,7 @@ class AcpClient:
         return result
 
     def supports_embedded_context(self) -> bool:
-        """Zda agent přijímá `resource` ContentBlocky s vloženým obsahem."""
+        """Umí agent přijmout `resource` block s vloženým obsahem souboru?"""
         return bool(self.prompt_capabilities.get("embeddedContext"))
 
     def new_session(self) -> str:
@@ -523,8 +567,8 @@ class AcpClient:
             raise AcpError("Agent nevrátil sessionId.")
         self.session_id = session_id
 
+        # standardní i legacy formát seznamu modelů - zkusíme oba
         self._parse_config_options(result.get("configOptions") or [])
-        # Fallback pro starší/Kiro-specifické API s polem `models`
         self._parse_legacy_models(result.get("models"))
 
         return session_id
@@ -552,6 +596,7 @@ class AcpClient:
             return
 
     def _parse_legacy_models(self, models: Any) -> None:
+        # starší/Kiro-specifický formát: pole `models` mimo configOptions
         if not isinstance(models, dict):
             return
         available = models.get("availableModels") or models.get("models") or []
@@ -584,10 +629,8 @@ class AcpClient:
 
     def set_model(self, model_id: str) -> None:
         """
-        Přepne model pro aktuální session.
-
-        Preferuje standardní `session/set_config_option`; pokud agent tuto
-        metodu nezná, zkusí starší `session/set_model`.
+        Přepne model. Nejdřív standardní `set_config_option`, jinak fallback
+        na legacy `session/set_model`.
         """
         if not self.session_id:
             raise AcpError("Session není vytvořená.")
@@ -609,7 +652,7 @@ class AcpClient:
                 self.model_selector.current_value = model_id
             return
 
-        # Legacy cesta (Kiro-specifická)
+        # fallback - starší API bez configOptions
         self._request(
             "session/set_model",
             {"sessionId": self.session_id, "modelId": model_id},
@@ -621,17 +664,17 @@ class AcpClient:
 
     def prompt(self, blocks: list[dict[str, Any]], timeout: float = 900.0) -> str:
         """
-        Odešle uživatelský vstup agentovi a počká na dokončení tahu.
+        Pošle vstup agentovi, blokuje do konce tahu.
 
-        Text agenta přichází průběžně přes `on_text`.
-        Vrací stop reason.
+        Text agenta se streamuje průběžně přes `on_text`. Vrací stop reason
+        (end_turn / cancelled / refusal / max_tokens).
         """
         if not self.session_id:
             raise AcpError("Session není vytvořená.")
 
         result = self._request(
             "session/prompt",
-            # ACP v1 vyžaduje pole `prompt` (ověřeno proti kiro-cli 2.16.2)
+            # klíč `prompt` (ne `content`) - ACP v1, ověřeno proti kiro-cli 2.16.2
             {"sessionId": self.session_id, "prompt": blocks},
             timeout=timeout,
         ) or {}
@@ -648,7 +691,7 @@ class AcpClient:
 
 
 def _content_to_text(content: Any) -> str:
-    """Vytáhne text z ContentBlock nebo pole ContentBlocků."""
+    """Rozbalí text z ContentBlocku (může být string, dict nebo pole)."""
     if content is None:
         return ""
     if isinstance(content, str):
@@ -671,10 +714,8 @@ def text_block(text: str) -> dict[str, Any]:
 
 def resource_block(path: Path, text: str) -> dict[str, Any]:
     """
-    ContentBlock s vloženým obsahem souboru.
-
-    Posílat jen pokud agent hlásí `promptCapabilities.embeddedContext: true`
-    (kiro-cli 2.16.2 ho nepodporuje – tam se obsah vkládá jako text).
+    ContentBlock s vloženým obsahem souboru. Posílej jen když agent hlásí
+    `promptCapabilities.embeddedContext: true` (kiro-cli 2.16.2 ne).
     """
     return {
         "type": "resource",

@@ -49,8 +49,8 @@ package-lock.json
 yarn.lock
 
 # Test Results & Logs
-codefender/results/*.csv
-codefender/results/*.json
+results/*.csv
+results/*.json
 *.log
 
 # POZOR: .kiro/ se commituje – obsahuje steering files a definici agenta,

@@ -1,0 +1,4 @@
+# Jen pro sestavení CODEfender.exe (scripts/build-exe.ps1), aplikace je za běhu nepotřebuje.
+PySide6==6.11.1
+pyinstaller==6.22.3
+pillow==12.3.0

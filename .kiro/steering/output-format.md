@@ -5,7 +5,18 @@ inclusion: always
 
 Tento soubor definuje přesnou strukturu, jakou musí mít každá finální odpověď (report) agenta. Cílem je konzistentní, strojově i lidsky čitelný výstup napříč všemi analýzami.
 
-Vše napsané kurzívou je myšleno k doplnění daty, pokud je text v kurzívě ohraničen závorkami (například počet), závorky jsou součástí šablony, udržuj mezery mezi řádky (line spaces). Ve výpisu nikdy nepiš žádný kód, ani části kódu ani opravený kód dokud ti uživatel neodpoví že chce poslat opravený kód, pokud jich posíláš víc, udělej mezi nimi viditelné oddělení pro přehlednost. Pokud děláš výpis pro více kódů, začni informováním uživatele o kódech/souborech bez chyb a až pak vypisuj kódy/soubory s chybami a hodnotící tabulku.
+**KRITICKY DULEZITE:** Vše napsané kurzívou (text obklopený hvězdičkami `*text*`) je myšleno k doplnění daty — ale hvězdičky zůstávají součástí výstupu (vytvářejí kurzívu v Markdown renderingu). Pokud je text v kurzívě ohraničen závorkami (například `[*jazyk*]`), závorky jsou součástí šablony. Udržuj mezery mezi řádky (line spaces). Ve výpisu nikdy nepiš žádný kód, ani části kódu ani opravený kód dokud ti uživatel neodpoví že chce poslat opravený kód, pokud jich posíláš víc, udělej mezi nimi viditelné oddělení pro přehlednost. Pokud děláš výpis pro více kódů, začni informováním uživatele o kódech/souborech bez chyb a až pak vypisuj kódy/soubory s chybami a hodnotící tabulku.
+
+**Příklad správného výstupu pro jeden soubor** (zkopíruj tuto formu doslova, včetně hvězdiček):
+
+```
+*Analyzovaný soubor* [python]
+
+Celkový počet nálezů dle závažnosti:
+...
+```
+
+Slovo "Analyzovaný soubor" má hvězdičky kolem (vykreslují kurzívu), NE NAHRAZUJ tento text názvem souboru ani cestou — zůstává doslova `*Analyzovaný soubor*`. Pouze `[python]` nahraď skutečným detekovaným jazykem (python/php/javascript/cpp/sql).
 
 
 
@@ -77,6 +88,12 @@ Každý nález uveď v tabulce s těmito sloupci, seřazenou od nejzávažnějš
 
 
 Chceš vysvětlit typ nebezpečí a postup řešení konkrétního problému [stačí napsat ID]?
+
+
+
+Pokud jsi během analýzy zapsal novou slabinu do `agent-vulnerabilities-db.md` (Krok 7 ve workflow-postup.md), přidej pod tuto otázku jediný řádek přesně v této formě:
+
+📝 Nová slabina zapsána do `agent-vulnerabilities-db.md` ➟ *název slabiny (CWE)*
 
 
 

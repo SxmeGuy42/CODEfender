@@ -64,6 +64,27 @@ Cílem je systematický postup od nejzávažnějších rizik k méně kritickým
 
 
 
+#### **Krok 7** – Záznam nových slabin (volitelný postup)
+
+\- Pokud během analýzy najdeš slabinu/zranitelnost, která **NENÍ v `vulnerabilities-db.md`** a není ani v `agent-vulnerabilities-db.md`, uvažuj o jejím zaznamenání.
+
+\- Záznam je **nepovinný** – zapisuj pouze pokud:
+  * Máš vysokou nebo střední jistotu, že se jedná o skutečnou slabinu
+  * Slabina je dostatečně obecná a mohla by se vyskytovat i v jiném kódu
+  * Slabina není pouze lokální specifická chyba, ale obecný vzorec zranitelnosti
+
+\- Jak zapsat:
+  * Otevři `agent-vulnerabilities-db.md`
+  * Přidej novou slabinu pod příslušný jazyk dle šablony v souboru
+  * Ponech značku `[NOVÁ - YYYY-MM-DD]` s aktuálním datem
+  * Formát musí odpovídat: název, CWE, popis, jak identifikovat, jak vyřešit
+
+\- Zapisuj výhradně do `.kiro/steering/agent-vulnerabilities-db.md` a jen nové záznamy – existující záznamy ani jiné soubory neměň.
+
+\- Zápis oznam v reportu jediným řádkem podle output-format.md (bod 2), nic dalšího k němu nevypisuj.
+
+
+
 #### **Zastavovací podmínky**
 
 \- Pokud soubor přesahuje rozumnou délku pro jednorázovou analýzu, upozorni uživatele a navrhni rozdělení na menší části.
