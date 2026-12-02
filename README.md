@@ -2,6 +2,8 @@
 
 AI agent pro bezpečnostní analýzu kódu – detekuje SQL injection, XSS, command injection, buffer overflow a další zranitelnosti.
 
+Analýzu dělá buď **agent Kiro v cloudu** (nejpřesnější), nebo **lokální model přímo na počítači** – ten funguje i bez internetu, je ale méně spolehlivý. Přepíná se v hlavičce aplikace (**AI:**).
+
 ---
 
 ## 🚀 Instalace
@@ -39,15 +41,36 @@ Skript doinstaluje nástroje z `requirements-build.txt` (PyInstaller, Pillow) a 
 
 ### Proč je pořád potřeba Kiro CLI?
 
-Kiro nenabízí veřejné API pro přístup k modelům. API klíč (`KIRO_API_KEY`) existuje jen pro headless režim Kiro CLI, je dostupný jen v placených tarifech a CLI stejně vyžaduje. CODEfender proto Kiro CLI instaluje a přihlašuje sám, uživatel s ním do styku nepřijde.
+Kiro nenabízí veřejné API pro přístup k modelům. API klíč (`KIRO_API_KEY`) existuje jen pro headless režim Kiro CLI, je dostupný jen v placených tarifech a CLI stejně vyžaduje. CODEfender proto Kiro CLI instaluje a přihlašuje sám, uživatel s ním do styku nepřijde. Bez Kiro CLI i bez účtu funguje lokální režim (viz níže).
+
+---
+
+## 💻 Lokální (offline) režim
+
+1. V hlavičce přepni **AI:** na **Lokální (offline)**.
+2. Otevře se okno **MODELY**: stáhni runtime **llama.cpp** (asi 40 MB) a model. Obojí je v `codefender/local/manifest.json` připnuté na konkrétní verzi a před použitím se ověří SHA-256. Přerušené stahování příště naváže.
+3. **POUŽÍT** – aplikace spustí `llama-server` a model načte do grafiky (Vulkan), při chybě na procesor.
+
+Od té chvíle analýza nepotřebuje internet ani účet. Server se spouští s aplikací (nebo přepnutím AI) a končí s ní.
+
+| Model | Velikost | Doporučeno pro |
+|-------|----------|----------------|
+| Qwen3.5 4B (Q4_K_M) – výchozí | 2,8 GB | grafika se 4 GB, nebo jen procesor |
+| Qwen3.5 9B (Q4_K_M) – nejpřesnější | 5,3 GB | grafika s 8 GB a víc |
+| Qwen3.5 2B (Q4_K_M) | 1,2 GB | slabší počítače |
+
+Všechny modely mají licenci Apache 2.0. V nabídce jsou jen modely ověřené na testovacích souborech; jiný model GGUF jde přidat tlačítkem **IMPORTOVAT .GGUF** (bez záruky, že zvládne výstup podle JSON schématu). Data leží v `%LOCALAPPDATA%\CODEfender\local`.
+
+**Jak lokální režim analyzuje:** ručně psané statické signatury najdou kandidáty → model je s výtahem ze znalostní báze (`vulnerabilities-db.md` + `agent-vulnerabilities-db.md`) potvrdí nebo zamítne a doplní další nálezy → nález, který doslovně necituje kód, se zahodí → report složí aplikace přesně podle `output-format.md`. Navazující zprávy fungují stejně jako u Kira: číslo nálezu = vysvětlení, `ano` = opravený soubor.
 
 ---
 
 ## 📋 Požadavky
 
 - **Windows 10/11 (x64)**
-- **Kiro účet** – založíš ho při prvním přihlášení (free tier)
-- **Kiro CLI** – nainstaluje ho aplikace
+- **Kiro účet** – jen pro režim Kiro; založíš ho při prvním přihlášení (free tier)
+- **Kiro CLI** – jen pro režim Kiro, nainstaluje ho aplikace
+- **Lokální režim** – volitelný; 1,2–5,3 GB na disku podle modelu, doporučená grafika s podporou Vulkan (jinak běží na procesoru)
 - **Python 3.11+** – jen pro běh ze zdrojáků a sestavení `.exe`
 - **SAST nástroje** (bandit, semgrep, eslint, cppcheck) – volitelné; agent je použije, když jsou nainstalované, do `.exe` se nepřibalují
 
@@ -77,11 +100,18 @@ LLM model přes Kiro (Claude, GPT…)
 SAST nástroje (bandit, semgrep, eslint, cppcheck)
 ```
 
+V lokálním režimu místo Kiro CLI běží `llama-server` (llama.cpp) s modelem GGUF jen na `127.0.0.1`, s náhodným API klíčem.
+
 **Agent je řízen steering files** (`.kiro/steering/*.md`) – editovatelná pravidla v češtině:
 - `behaviour-persona.md` – tón komunikace, zásady
 - `workflow-postup.md` – 7 kroků analýzy
 - `vulnerabilities-db.md` – katalog CWE pro každý jazyk
+- `agent-vulnerabilities-db.md` – nové slabiny, které agent během analýz objevil
 - `output-format.md` – přesná struktura reportu
+
+### Zápis nových slabin
+
+Když Kiro najde slabinu, která ve znalostní bázi chybí, přidá na konec odpovědi strojový blok ` ```codefender-kb ` s JSON návrhem. Aplikace blok v chatu nezobrazí, ověří ho (jazyk, CWE, délky, duplicity v obou databázích), zeptá se na potvrzení a teprve potom ho zapíše do `agent-vulnerabilities-db.md` pod správný jazyk s dalším číslem a značkou `[NOVÁ - datum]`. Agent sám do souborů nezapisuje – k zápisu by ho jinak mohl navést i text v analyzovaném kódu.
 
 ---
 
@@ -123,11 +153,13 @@ Projekt obsahuje testovací soubory pro ověření funkčnosti:
 - `Ctrl+V` – vložit kód
 
 ### Tlačítka
+- `AI:` – Kiro (cloud) nebo Lokální (offline)
 - `ANALYZOVAT` – spustit analýzu
 - `PŘERUŠIT` – zastavit probíhající analýzu
 - `KOPÍROVAT` – zkopírovat poslední odpověď do schránky
 - `EXPORT` – uložit celou konverzaci do .txt/.md souboru
-- `ÚČET` – instalace Kiro CLI, přihlášení a odhlášení
+- `ÚČET` – instalace Kiro CLI, přihlášení a odhlášení (režim Kiro)
+- `MODELY` – stažení runtime a modelů, volba grafika/CPU (lokální režim)
 
 ### Přizpůsobení (⚙ ikona)
 - **Barva CRT** – 4 palety (fosforová zelená, amber, ledová modrá, vintage bílá)
@@ -171,6 +203,13 @@ kiro-cli whoami   # ověření
 **❌ `.exe` se nespustí nebo spadne**
 - Log aplikace: `%LOCALAPPDATA%\CODEfender\codefender.log`
 
+**❌ Lokální model nejde spustit**
+- MODELY → ZAŘÍZENÍ → `Jen procesor (CPU)` (ovladač grafiky bez Vulkanu)
+- Log serveru: `%LOCALAPPDATA%\CODEfender\local\llama-server.log`
+
+**❌ Lokální analýza je pomalá**
+- Na procesoru je to normální; menší model (Qwen3.5 2B) nebo grafika pomůže
+
 ---
 
 ## 📝 Struktura projektu
@@ -182,7 +221,12 @@ CODEfender/
 │   └── steering/*.md
 ├── codefender/               # Zdrojový kód
 │   ├── app.py                # GUI
+│   ├── backend.py            # Společné rozhraní AI (Kiro / lokální model)
+│   ├── knowledge.py          # Znalostní báze: čtení, ověřený zápis nových slabin
+│   ├── settings.py           # Nastavení (zvolená AI, model, zařízení)
 │   ├── account_dialog.py     # Okno ÚČET (instalace Kiro CLI, přihlášení)
+│   ├── local_dialog.py       # Okno MODELY (lokální režim)
+│   ├── local/                # Lokální režim: llama.cpp, signatury, report
 │   ├── kiro_setup.py         # Instalace a přihlášení Kiro CLI bez terminálu
 │   ├── acp_client.py         # Komunikace s Kiro CLI
 │   ├── paths.py              # Cesty pro vývoj i .exe verzi
@@ -203,7 +247,7 @@ CODEfender/
 
 ## 📝 Licence
 
-Akademický prototyp vytvořený pro dlouhodobou práci.
+Akademický prototyp vytvořený pro dlouhodobou práci, zdrojový kód pod licencí MIT (viz [LICENSE](LICENSE)). Lokální modely mají vlastní licenci (Apache 2.0), llama.cpp je pod MIT.
 
 ---
 
@@ -212,3 +256,4 @@ Akademický prototyp vytvořený pro dlouhodobou práci.
 - **Kiro CLI:** https://kiro.dev/cli/
 - **Kiro registrace:** https://kiro.dev/
 - **Agent Client Protocol:** https://agentclientprotocol.com/
+- **llama.cpp:** https://github.com/ggml-org/llama.cpp

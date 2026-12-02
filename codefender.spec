@@ -15,6 +15,9 @@ datas = [
     for path in sorted((ROOT / ".kiro" / sub).rglob("*"))
     if path.is_file() and path.suffix.lower() in (".json", ".md")
 ]
+# manifest lokálního režimu (připnuté verze llama.cpp a modelů); runtime ani
+# modely se nepřibalují - stahují se až v okně MODELY
+datas.append((str(ROOT / "codefender" / "local" / "manifest.json"), "codefender/local"))
 
 a = Analysis(
     [str(ROOT / "run.py")],

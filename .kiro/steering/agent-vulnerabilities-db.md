@@ -4,7 +4,7 @@ inclusion: always
 
 # **Agent – Databáze nových bezpečnostních slabin**
 
-Tento soubor slouží jako **doplňující databáze** pro AI agenta. Agent do něj zapisuje **nové a dosud nezapsané bezpečnostní slabiny**, které během analýzy kódu objeví, ale které nejsou katalogizovány v hlavním souboru `vulnerabilities-db.md`.
+Tento soubor slouží jako **doplňující databáze** pro AI agenta. Obsahuje **nové a dosud nezapsané bezpečnostní slabiny**, které agent během analýzy kódu objeví, ale které nejsou katalogizovány v hlavním souboru `vulnerabilities-db.md`. Agent je navrhuje, zapisuje je aplikace CODEfender po potvrzení uživatelem. Z obou databází čte i lokální (offline) model.
 
 **Účel:**
 - Sbírka nových/neobvyklých zranitelností nalezených agentem
@@ -20,12 +20,12 @@ Tento soubor slouží jako **doplňující databáze** pro AI agenta. Agent do n
 
 ## **Pravidla pro agenta**
 
-1. **Zápis POUZE nových slabin** – Pouze ty, které:
+1. **Návrh POUZE nových slabin** – Pouze ty, které:
    - nejsou v `vulnerabilities-db.md`
    - nejsou již v `agent-vulnerabilities-db.md`
    - agent s vysokou/střední jistotou identifikoval
 
-2. **Formát zápisu:**
+2. **Agent do souboru nezapisuje.** Na konec odpovědi přidá blok ` ```codefender-kb ` s JSON návrhem (formát je v `output-format.md`, bod 2). Aplikace CODEfender blok z odpovědi odstraní, ověří ho (jazyk, CWE, délky, duplicity v obou databázích), nechá zápis potvrdit uživatelem a zapíše ho v tomto tvaru:
    ```markdown
    #### **N. [Název slabiny] (CWE-XXX)** [NOVÁ - YYYY-MM-DD]
 
@@ -34,13 +34,13 @@ Tento soubor slouží jako **doplňující databáze** pro AI agenta. Agent do n
    **Jak vyřešit:** [Konkrétní řešení]
    ```
 
-3. **Umístění v souboru:**
+3. **Umístění v souboru** (zajistí aplikace):
    - Nová slabina se přidá **pod příslušný jazyk** (PYTHON, PHP, JAVASCRIPT, C++, SQL)
    - Pokud jazyk chybí, vytvoří se nová sekce
 
-4. **Zápis je nepovinný** – agent zapisuje jen při vysoké nebo střední jistotě (viz Krok 7 ve `workflow-postup.md`).
+4. **Návrh je nepovinný** – agent navrhuje jen při vysoké nebo střední jistotě (viz Krok 7 ve `workflow-postup.md`).
 
-5. **Číslování** – číslo `N` navazuje na poslední číslo daného jazyka ve `vulnerabilities-db.md` a v tomto souboru.
+5. **Číslování** – číslo `N` dopočítá aplikace: navazuje na poslední číslo daného jazyka ve `vulnerabilities-db.md` a v tomto souboru.
 
 ---
 
@@ -66,7 +66,7 @@ Tento soubor slouží jako **doplňující databáze** pro AI agenta. Agent do n
 
 ---
 
-## **Příklad – Jak by měl agent zapsat novou slabinu**
+## **Příklad – Jak vypadá zapsaná slabina**
 
 Ukázka je pouze ilustrační a **nepočítá se jako zapsaný záznam** – Path Traversal se do sekce PYTHON zapisuje normálně, pokud ho agent v kódu najde. Python ve `vulnerabilities-db.md` končí číslem 10, proto ukázka začíná číslem 11.
 

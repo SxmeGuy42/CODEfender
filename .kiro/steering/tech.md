@@ -41,9 +41,20 @@ inclusion: always
 
 #### **LLM / model**
 
-* Model **volí uživatel v aplikaci** z rozbalovacího seznamu; seznam se načítá dynamicky z ACP session.
-* Přepnutí modelu se provádí ACP metodou `session/set_model` – bez zásahu do kódu nebo konfigurace.
+* **AI volí uživatel v hlavičce aplikace:** `Kiro (cloud)` nebo `Lokální (offline)`. Společné rozhraní je v `codefender/backend.py`.
+* Model **volí uživatel v aplikaci** z rozbalovacího seznamu; u Kira se seznam načítá dynamicky z ACP session.
+* Přepnutí modelu se u Kira provádí ACP metodou `session/set_model` – bez zásahu do kódu nebo konfigurace.
 * Přístup k modelům zajišťuje Kiro (přihlášení přes `kiro-cli`), aplikace nespravuje žádné API klíče. Kiro nemá veřejné API pro modely, proto je `kiro-cli` nutnou součástí i v `.exe` verzi.
+
+
+
+#### **Lokální (offline) režim**
+
+* **llama.cpp `llama-server`** (Windows build s Vulkanem, umí i CPU) běží jako podproces aplikace jen na `127.0.0.1` s náhodným API klíčem. Spouští se s aplikací / přepnutím AI a končí s ní (Windows Job Object ho ukončí i při pádu).
+* **Modely GGUF** (Qwen3.5 4B/9B/2B – licence Apache 2.0) a runtime jsou v `codefender/local/manifest.json` připnuté na verzi a SHA-256; stahují se jednou v okně **MODELY** do `%LOCALAPPDATA%\CODEfender\local`.
+* **Analýza:** ručně psané statické signatury (`codefender/local/signatures.py`, `rules.py`) → model ověří kandidáty a doplní nálezy (výstup vynucený JSON schématem) → nález bez doslovné citace kódu se zahodí → report skládá aplikace přesně podle `output-format.md` (`codefender/local/report.py`).
+* **Znalostní báze:** lokální model dostává výtah z `vulnerabilities-db.md` i `agent-vulnerabilities-db.md`, takže využívá i slabiny, které doplnil Kiro. Do databází nezapisuje.
+* Lokální režim je méně spolehlivý než Kiro; nálezy jsou orientační.
 
 
 
@@ -92,7 +103,7 @@ npm install --save-dev eslint eslint-plugin-security eslint-plugin-no-secrets
 
 #### **Omezení a předpoklady**
 
-* Celý systém běží lokálně, bez závislosti na cloudovém nasazení (kromě inference modelů zajištěné Kirem).
-* Provoz nevyžaduje Docker ani Kubernetes – jde o jednoduchý lokální Python runtime + `kiro-cli`.
+* Celý systém běží lokálně, bez závislosti na cloudovém nasazení (kromě inference modelů zajištěné Kirem; v lokálním režimu ani té).
+* Provoz nevyžaduje Docker ani Kubernetes – jde o jednoduchý lokální Python runtime + `kiro-cli`, případně `llama-server`.
 * Analýza je omezena na staticky analyzovatelný kód (žádné dynamické spouštění nahraného souboru z bezpečnostních důvodů).
-* Agent nemá povolený zápis do souborů (`fs_write` je blokovaný) – opravený kód dodává jako text v chatu.
+* Agent nemá povolený zápis do souborů (`fs_write` je blokovaný) – opravený kód dodává jako text v chatu. Nové slabiny jen navrhuje blokem ` ```codefender-kb `, do `agent-vulnerabilities-db.md` je po potvrzení uživatelem zapisuje aplikace (`codefender/knowledge.py`).

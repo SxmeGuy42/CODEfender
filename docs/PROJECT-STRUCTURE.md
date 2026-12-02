@@ -12,17 +12,31 @@ CODEfender/
 │   │   ├── behaviour-persona.md
 │   │   ├── workflow-postup.md
 │   │   ├── vulnerabilities-db.md
+│   │   ├── agent-vulnerabilities-db.md  # nové slabiny od agenta (zapisuje aplikace)
 │   │   └── output-format.md
 │   ├── agents/
 │   │   └── codefender.json         #   nástroje, permissions, welcomeMessage
 │   └── hooks/                      #   Kiro hooks (volitelné)
 │
-├── codefender/                     # Desktopová aplikace (jen GUI klient)
+├── codefender/                     # Desktopová aplikace
 │   ├── __init__.py                 #   __version__
-│   ├── app.py                      #   PySide6 okno, chat, výběr modelu, settings
+│   ├── app.py                      #   PySide6 okno, chat, volba AI a modelu, settings
+│   ├── backend.py                  #   společné rozhraní AI: KiroBackend / LocalBackend
+│   ├── knowledge.py                #   parser znalostní báze, ověřený zápis nových slabin
+│   ├── settings.py                 #   settings.json (zvolená AI, lokální model, zařízení)
 │   ├── account_dialog.py           #   okno ÚČET – instalace Kiro CLI, přihlášení
+│   ├── local_dialog.py             #   okno MODELY – runtime a modely lokálního režimu
 │   ├── kiro_setup.py               #   instalace MSI, kiro-cli login/logout bez terminálu
 │   ├── acp_client.py               #   JSON-RPC klient pro kiro-cli acp
+│   ├── local/                      #   lokální (offline) režim
+│   │   ├── manifest.json           #     llama.cpp + modely připnuté na verzi a SHA-256
+│   │   ├── runtime.py              #     stažení (navazování, SHA-256), import .gguf, GPU
+│   │   ├── server.py               #     llama-server: 127.0.0.1, API klíč, Job Object
+│   │   ├── signatures.py           #     ručně psané statické signatury
+│   │   ├── rules.py                #     maskování komentářů, signatury, detektory
+│   │   ├── pipeline.py             #     ověření modelem (JSON schéma), vysvětlení, oprava
+│   │   ├── report.py               #     report přesně podle output-format.md
+│   │   └── backend.py              #     LocalBackend – řízení konverzace
 │   ├── paths.py                    #   cesty pro vývoj i .exe (%LOCALAPPDATA%\CODEfender)
 │   ├── app_icon.py                 #   ikona aplikace kreslená kódem
 │   ├── ui_theme.py                 #   QSS styl + 4 palety (green/amber/blue/white)
@@ -72,6 +86,20 @@ CODEfender/
 
 Agent se spouští až s přihlášeným účtem, jinak by první analýza skončila nejasným `Internal error`. Po přihlášení nebo odhlášení v okně ÚČET se proces `kiro-cli acp` spustí znovu.
 
+Při volbě **AI: Lokální (offline)** se Kiro vůbec nekontroluje:
+
+```
+ je stažený runtime llama.cpp a model? ── ne ──► okno MODELY → STÁHNOUT RUNTIME / MODEL
+    │ ano                                        (manifest → URL připnutá na commit → SHA-256)
+    ▼
+ llama-server --model … --host 127.0.0.1 --port <volný> --api-key <náhodný> --reasoning off
+    │  grafika (Vulkan), při chybě znovu na CPU (--device none)
+    ▼
+ /health = 200 → zahřívací požadavek → chat
+```
+
+Zvolená AI, model a zařízení se pamatují v `%LOCALAPPDATA%\CODEfender\settings.json`. Server končí se zavřením okna nebo přepnutím AI; proces je v Windows Job Objectu, takže ho systém ukončí i při pádu aplikace.
+
 ---
 
 ## Zabalená aplikace (.exe)
@@ -83,8 +111,9 @@ Agent se spouští až s přihlášeným účtem, jinak by první analýza skon�
 | Pravidla agenta | `.kiro/` v repozitáři | kopie přibalených `.kiro/agents` a `.kiro/steering` |
 | Výchozí složka pro soubory a export | repozitář | Dokumenty |
 | Log | konzole | `%LOCALAPPDATA%\CODEfender\codefender.log` |
+| Lokální režim (runtime, modely, log serveru) | `%LOCALAPPDATA%\CODEfender\local` | `%LOCALAPPDATA%\CODEfender\local` |
 
-Sestavení: `.\scripts\build-exe.ps1` (PyInstaller, onedir, bez konzole, bez UPX). Výsledek je `dist\CODEfender\` + `dist\CODEfender-<verze>-win64.zip`. Kopie `.kiro/` mimo instalační složku je nutná, protože PyInstaller rozbaluje data do složky jen pro čtení a agent do `agent-vulnerabilities-db.md` zapisuje.
+Sestavení: `.\scripts\build-exe.ps1` (PyInstaller, onedir, bez konzole, bez UPX). Výsledek je `dist\CODEfender\` + `dist\CODEfender-<verze>-win64.zip`. Kopie `.kiro/` mimo instalační složku je nutná, protože PyInstaller rozbaluje data do složky jen pro čtení a aplikace do `agent-vulnerabilities-db.md` zapisuje nové slabiny. Runtime llama.cpp ani modely se do `.exe` nepřibalují (desítky MB až GB) – stahují se v okně MODELY.
 
 ---
 
@@ -129,6 +158,40 @@ Sestavení: `.\scripts\build-exe.ps1` (PyInstaller, onedir, bez konzole, bez UPX
                  ▼
              report v okně
 ```
+
+### Lokální režim
+
+```
+ přiložené soubory / vložený kód
+    ▼
+ rules.py      komentáře zamaskované → signatury + detektory → kandidáti (řádek, typ, CWE)
+    ▼
+ pipeline.py   prompt: kód s čísly řádků + výtah z obou znalostních bází + kandidáti
+               → llama-server, výstup svázaný JSON schématem
+               → kandidát potvrzen / zamítnut, nové nálezy jen s doslovnou citací kódu
+    ▼
+ report.py     souhrn, počty, hodnocení rizika, tabulka, otázka – přesně dle output-format.md
+```
+
+Navazující zprávy: číslo nálezu (`1`, `2 a 3`, `vše`) → vysvětlení (typ problému, řešení ze znalostní báze, postup od modelu); `ano` nebo „pošli opravený kód“ → opravená verze souboru; jiný text → odpověď modelu. Když model selže, report vznikne jen ze signatur a řekne to.
+
+### Nové slabiny od agenta Kiro
+
+```
+ odpověď agenta … ```codefender-kb {"language": …, "name": …, "cwe": …}```
+    ▼
+ app.py        blok se v chatu nezobrazí (ani rozepsaný během streamování), nejde do exportu
+    ▼
+ knowledge.py  JSON → kontrola jazyka, CWE, délek a markdownu → duplicita v obou databázích?
+    ▼
+ dialog        uživatel zápis potvrdí (ZAPSAT / NEZAPISOVAT)
+    ▼
+ knowledge.py  zápis pod sekci jazyka, další číslo, [NOVÁ - datum], atomicky (tmp + replace)
+    ▼
+ chat          📝 Nová slabina zapsána do `agent-vulnerabilities-db.md` ➟ Název (CWE)
+```
+
+Agent sám nezapisuje: Kiro CLI nemá nástroj omezitelný na jeden soubor a k zápisu by ho mohl navést i text v analyzovaném kódu (prompt injection → otrávená znalostní báze).
 
 ---
 
@@ -185,6 +248,9 @@ Podobně `resource` ContentBlock se posílá jen když agent hlásí `promptCapa
 | Denylist | `rm`, `del`, `Remove-Item`, `sudo`, `curl`, `wget`, `Invoke-WebRequest`, `git push` |
 | Nepovolené příkazy | vyžádají potvrzení uživatele dialogem |
 | Velikost vstupu | max 1 MB na soubor, jen textový UTF-8 |
+| Znalostní báze | zapisuje jen aplikace, po ověření návrhu a potvrzení uživatelem |
+| Lokální server | jen `127.0.0.1`, náhodný port, náhodný API klíč na každé spuštění, bez web UI |
+| Stahování | URL z manifestu (jen github.com/ggml-org a huggingface.co), ověření SHA-256, ochrana proti Zip Slip |
 
 Analyzovaný kód se **nespouští** – jde o statickou analýzu.
 

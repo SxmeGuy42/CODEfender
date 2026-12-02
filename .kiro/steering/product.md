@@ -33,6 +33,8 @@ který upozorní na nejčastější a nejzávažnější problémy. Jedná se u 
 * Vysvětlení bezpečnostních rizik jakkoliv pokročilému vývojáři (začátečník i pokročilý).
 * Omezení agenta vůči chybné či nejisté identifikaci chyby
 * Volba modelu uživatelem přímo v aplikaci před zahájením analýzy.
+* Volba AI: agent Kiro (cloud) nebo lokální model (offline, méně spolehlivý), který vychází ze stejné znalostní báze včetně slabin doplněných agentem.
+* Rozšiřování znalostní báze: nové slabiny, které agent objeví, se po potvrzení uživatelem zapisují do `agent-vulnerabilities-db.md`.
 
 
 

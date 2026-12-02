@@ -20,6 +20,7 @@ CODEfender/
 │   │   ├── behaviour-persona.md     # Styl komunikace
 │   │   ├── workflow-postup.md       # Postup analýzy
 │   │   ├── vulnerabilities-db.md    # Katalog slabin
+│   │   ├── agent-vulnerabilities-db.md # Nové slabiny navržené agentem (zapisuje aplikace)
 │   │   └── output-format.md         # Formát výstupu
 │   ├── agents/
 │   │   └── codefender.json          # Definice custom agenta `codefender`
@@ -27,9 +28,22 @@ CODEfender/
 │
 ├── codefender/                      # 🖥️ Desktopová aplikace (GUI klient)
 │   ├── acp_client.py                # ACP klient – komunikace s `kiro-cli acp`
-│   ├── app.py                       # PySide6 GUI – chat, soubor, model, settings
+│   ├── backend.py                   # Společné rozhraní AI: Kiro / lokální model
+│   ├── knowledge.py                 # Čtení znalostní báze, ověřený zápis nových slabin
+│   ├── settings.py                  # Nastavení (zvolená AI, lokální model, zařízení)
+│   ├── app.py                       # PySide6 GUI – chat, soubor, AI, model, settings
 │   ├── account_dialog.py            # Okno ÚČET – instalace Kiro CLI, přihlášení
+│   ├── local_dialog.py              # Okno MODELY – runtime a modely lokálního režimu
 │   ├── kiro_setup.py                # Instalace MSI, kiro-cli login/logout bez terminálu
+│   ├── local/                       # Lokální (offline) režim
+│   │   ├── manifest.json            # Připnutý llama.cpp a modely (URL + SHA-256)
+│   │   ├── runtime.py               # Stažení a ověření runtime/modelů
+│   │   ├── server.py                # llama-server jako podproces (127.0.0.1, API klíč)
+│   │   ├── signatures.py            # Ručně psané statické signatury
+│   │   ├── rules.py                 # Spouštění signatur a detektorů
+│   │   ├── pipeline.py              # Ověření modelem, vysvětlení, opravený kód
+│   │   ├── report.py                # Report přesně podle output-format.md
+│   │   └── backend.py               # LocalBackend – řízení konverzace
 │   ├── paths.py                     # Cesty pro vývoj i .exe verzi
 │   ├── app_icon.py                  # Ikona aplikace kreslená kódem
 │   ├── ui_theme.py                  # 4 barevné palety, build_qss/build_chat_css
@@ -96,8 +110,13 @@ CODEfender/
 - Aplikace ho aktivuje parametrem `--agent codefender`
 
 **`codefender/`**
-- Desktopový klient (GUI). Neobsahuje logiku analýzy – tu provádí Kiro agent
+- Desktopový klient (GUI). V režimu Kiro analýzu provádí Kiro agent, aplikace jen zobrazuje
 - `acp_client.py` je jediné místo komunikace s `kiro-cli`
+- `knowledge.py` je jediné místo, které zapisuje do `agent-vulnerabilities-db.md` (po potvrzení uživatelem)
+
+**`codefender/local/`**
+- Lokální režim: llama.cpp server, signatury, report skládaný aplikací
+- Ze znalostní báze jen čte
 
 **`docs/`**
 - Dokumentace pro vývojáře a uživatele
@@ -114,6 +133,8 @@ CODEfender/
 * Nová barevná paleta → přidat záznam do `THEMES` dict v `codefender/ui_theme.py`
 * CRT efekt → `codefender/crt_overlay.py`
 * Instalace / přihlášení Kiro CLI → `codefender/kiro_setup.py`, okno v `codefender/account_dialog.py`
+* Nový lokální model nebo verze llama.cpp → `codefender/local/manifest.json` (URL připnutá na commit + SHA-256)
+* Nová statická signatura lokálního režimu → `codefender/local/signatures.py` (+ ověřit na `test_cases`)
 * Ikona → `codefender/app_icon.py`, sestavení `.exe` → `scripts/build-exe.ps1` + `codefender.spec`
 * Kiro hook → `.kiro/hooks/`
 * Dokumentace → `docs/`

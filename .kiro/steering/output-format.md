@@ -5,7 +5,7 @@ inclusion: always
 
 Tento soubor definuje přesnou strukturu, jakou musí mít každá finální odpověď (report) agenta. Cílem je konzistentní, strojově i lidsky čitelný výstup napříč všemi analýzami.
 
-**KRITICKY DULEZITE:** Vše napsané kurzívou (text obklopený hvězdičkami `*text*`) je myšleno k doplnění daty — ale hvězdičky zůstávají součástí výstupu (vytvářejí kurzívu v Markdown renderingu). Pokud je text v kurzívě ohraničen závorkami (například `[*jazyk*]`), závorky jsou součástí šablony. Udržuj mezery mezi řádky (line spaces). Ve výpisu nikdy nepiš žádný kód, ani části kódu ani opravený kód dokud ti uživatel neodpoví že chce poslat opravený kód, pokud jich posíláš víc, udělej mezi nimi viditelné oddělení pro přehlednost. Pokud děláš výpis pro více kódů, začni informováním uživatele o kódech/souborech bez chyb a až pak vypisuj kódy/soubory s chybami a hodnotící tabulku.
+**KRITICKY DULEZITE:** Vše napsané kurzívou (text obklopený hvězdičkami `*text*`) je myšleno k doplnění daty — ale hvězdičky zůstávají součástí výstupu (vytvářejí kurzívu v Markdown renderingu). Pokud je text v kurzívě ohraničen závorkami (například `[*jazyk*]`), závorky jsou součástí šablony. Udržuj mezery mezi řádky (line spaces). Ve výpisu nikdy nepiš žádný kód, ani části kódu ani opravený kód dokud ti uživatel neodpoví že chce poslat opravený kód (jedinou výjimkou je strojový blok ` ```codefender-kb ` z bodu 2), pokud jich posíláš víc, udělej mezi nimi viditelné oddělení pro přehlednost. Pokud děláš výpis pro více kódů, začni informováním uživatele o kódech/souborech bez chyb a až pak vypisuj kódy/soubory s chybami a hodnotící tabulku.
 
 **Příklad správného výstupu pro jeden soubor** (zkopíruj tuto formu doslova, včetně hvězdiček):
 
@@ -91,9 +91,17 @@ Chceš vysvětlit typ nebezpečí a postup řešení konkrétního problému [st
 
 
 
-Pokud jsi během analýzy zapsal novou slabinu do `agent-vulnerabilities-db.md` (Krok 7 ve workflow-postup.md), přidej pod tuto otázku jediný řádek přesně v této formě:
+Pokud podle Kroku 7 ve workflow-postup.md navrhuješ zapsat novou slabinu do `agent-vulnerabilities-db.md`, přidej úplně na konec odpovědi (pod tuto otázku) blok přesně v této formě. Je to jediná výjimka z pravidla „žádný kód ve výpisu“ – aplikace blok uživateli nezobrazí, zpracuje ho sama (ukázka je ilustrační, vyplň skutečné údaje):
 
-📝 Nová slabina zapsána do `agent-vulnerabilities-db.md` ➟ *název slabiny (CWE)*
+```codefender-kb
+{"language": "python", "name": "Path Traversal", "cwe": "CWE-22", "description": "Uživatelský vstup určuje cestu k souboru a útočník přes ../ čte soubory mimo povolený adresář.", "identify": ["open(os.path.join(BASE_DIR, user_input)) bez kontroly výsledné cesty"], "fix": ["Normalizovat cestu přes Path.resolve() a ověřit is_relative_to(BASE_DIR)"]}
+```
+
+\- `language`: python / php / javascript / cpp / sql; `name`: název slabiny bez CWE; `cwe`: přesně ve tvaru CWE-číslo.
+
+\- `description`: jedna až dvě věty; `identify` a `fix`: 1–6 krátkých bodů.
+
+\- V bloku je jen platný JSON, nic dalšího. Oznámení o zápisu (📝) vypíše aplikace – ty ho nepiš.
 
 
 

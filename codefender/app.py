@@ -1,9 +1,16 @@
 """
 CODEfender - desktopové GUI (PySide6).
 
-Chatovací okno nad Kiro agentem `codefender`. Uživatel napíše/vloží kód
-nebo přiloží soubor(y)/složku, vybere model a odešle. Vlastní analýzu
-neděláme - řídí ji steering files v .kiro/steering/, tady je jen UI.
+Chatovací okno nad dvěma "AI backendy" (codefender/backend.py):
+
+* Kiro (cloud) - agent `codefender` přes kiro-cli, analýzu řídí steering
+  files v .kiro/steering/,
+* Lokální (offline) - llama.cpp s lokálním modelem (codefender/local/),
+  stejná znalostní báze, report skládá aplikace.
+
+Uživatel napíše/vloží kód nebo přiloží soubor(y)/složku, vybere AI a model
+a odešle. Nové slabiny, které Kiro agent navrhne blokem ```codefender-kb```,
+zapisuje po potvrzení uživatelem aplikace (viz codefender/knowledge.py).
 """
 
 from __future__ import annotations
@@ -51,18 +58,38 @@ from PySide6.QtWidgets import (
 from . import __version__
 from .account_dialog import AccountDialog
 from .acp_client import (
-    AcpClient,
     AcpError,
     KiroCliNotFoundError,
     PermissionOption,
     check_login,
     find_kiro_cli,
-    resource_block,
-    text_block,
 )
 from .app_icon import app_icon
+from .backend import (
+    BACKEND_LABELS,
+    KIRO,
+    LOCAL,
+    AnalysisRequest,
+    AttachedFile,
+    Backend,
+    KiroBackend,
+)
 from .crt_overlay import CRTOverlay
-from .paths import agent_workspace, browse_start_dir, prepare_agent_workspace
+from .knowledge import (
+    AGENT_DB_NAME,
+    LANGUAGE_LABELS,
+    MAX_PROPOSALS_PER_REPLY,
+    KbProposal,
+    KbProposalError,
+    append_agent_entry,
+    parse_proposal,
+    prepare_entry,
+    split_kb_blocks,
+)
+from .local.backend import LocalBackend, LocalSetupRequired
+from .local_dialog import LocalModelsDialog
+from .paths import agent_workspace, browse_start_dir, prepare_agent_workspace, steering_dir
+from .settings import load_settings, save_settings
 from .ui_theme import (
     DEFAULT_FONT_PX,
     DEFAULT_THEME,
@@ -355,10 +382,11 @@ class SettingsDialog(QDialog):
 
 
 class AcpBridge(QObject):
-    """Signály - přehazují callbacky z reader threadu ACP klienta do GUI vlákna."""
+    """Signály - přehazují callbacky z vláken backendu (Kiro i lokální) do GUI vlákna."""
 
     textReceived = Signal(str)
     toolCall = Signal(str, str)
+    statusChanged = Signal(str)
     turnEnded = Signal(str)
     permissionRequested = Signal(object, str, object)
     modelsChanged = Signal()
@@ -367,6 +395,8 @@ class AcpBridge(QObject):
 
     # (číslo pokusu o připojení, úspěch, zpráva) - staré pokusy se ignorují
     connectResult = Signal(int, bool, str)
+    # lokálnímu režimu chybí runtime nebo model: (pokus, zpráva)
+    localSetupNeeded = Signal(int, str)
     promptFinished = Signal(bool, str)
     modelApplied = Signal(bool, str)
     # výsledek úvodní kontroly: chybí "cli" / "login", nebo je vše připravené
@@ -389,20 +419,25 @@ class MainWindow(QMainWindow):
         self.setWindowIcon(app_icon())
 
         self.bridge = AcpBridge()
-        # klient se při každém (znovu)připojení vytváří nový - viz _connect_agent
-        self.client = AcpClient(workspace=WORKSPACE)
+        self.settings = load_settings()
+        # backend se při každém (znovu)připojení vytváří nový - viz _connect_agent/_connect_local
+        self.backend: Backend = self._new_backend_placeholder()
 
         self._messages: list[tuple[str, str]] = []
         self._agent_buffer = ""
+        self._agent_index = -1  # index rozepsané odpovědi v self._messages
         self._streaming = False
         self._busy = False
+        self._connecting = False
         self._connected = False
         self._attached: list[tuple[Path, str]] = []
         self._suppress_model_signal = False
+        self._suppress_backend_signal = False
         self._logged_in = True
         self._greeted = False
         self._connect_attempt = 0
         self._account_dialog: AccountDialog | None = None
+        self._local_dialog: LocalModelsDialog | None = None
 
         self._render_timer = QTimer(self)
         self._render_timer.setSingleShot(True)
@@ -425,13 +460,24 @@ class MainWindow(QMainWindow):
 
         self._build_ui()
         self._wire_signals()
-        self._wire_client_callbacks()
+        self._wire_backend_callbacks()
 
         # drag & drop souborů/složek přímo do okna
         self.setAcceptDrops(True)
 
         self._set_controls_enabled(False)
-        self._bootstrap()
+        self._apply_backend_ui()
+        self._start_backend()
+
+    def _new_backend_placeholder(self) -> Backend:
+        """Nepřipojený backend podle nastavení - jen kvůli stavu UI do prvního připojení."""
+        if self.settings.backend == LOCAL:
+            return LocalBackend(steering_dir(), self.settings.local_model, self.settings.local_device)
+        return KiroBackend(WORKSPACE)
+
+    @property
+    def _kind(self) -> str:
+        return self.settings.backend
 
     # ── UI ────────────────────────────────────────────────────
 
@@ -450,13 +496,35 @@ class MainWindow(QMainWindow):
         titles.setSpacing(0)
         title = QLabel("CODEfender")
         title.setObjectName("TitleLabel")
-        subtitle = QLabel("Bezpečnostní analýza kódu · agent: Kiro")
-        subtitle.setObjectName("SubtitleLabel")
+        self.subtitle_label = QLabel("Bezpečnostní analýza kódu · agent: Kiro")
+        self.subtitle_label.setObjectName("SubtitleLabel")
         titles.addWidget(title)
-        titles.addWidget(subtitle)
+        titles.addWidget(self.subtitle_label)
         header.addLayout(titles)
 
         header.addStretch(1)
+
+        # přepínač AI - Kiro v cloudu, nebo lokální model bez internetu
+        backend_label = QLabel("AI:")
+        backend_label.setObjectName("FieldLabel")
+        header.addWidget(backend_label)
+
+        self.backend_combo = QComboBox()
+        for kind in (KIRO, LOCAL):
+            self.backend_combo.addItem(BACKEND_LABELS[kind], kind)
+        self.backend_combo.setItemData(
+            0,
+            "Agent Kiro v cloudu – nejpřesnější, potřebuje internet a účet Kiro",
+            Qt.ItemDataRole.ToolTipRole,
+        )
+        self.backend_combo.setItemData(
+            1,
+            "Lokální model na tomhle počítači – funguje bez internetu, je méně spolehlivý",
+            Qt.ItemDataRole.ToolTipRole,
+        )
+        self.backend_combo.setCurrentIndex(max(self.backend_combo.findData(self.settings.backend), 0))
+        self.backend_combo.setToolTip("Kdo kód analyzuje")
+        header.addWidget(self.backend_combo)
 
         model_label = QLabel("Model:")
         model_label.setObjectName("FieldLabel")
@@ -585,33 +653,90 @@ class MainWindow(QMainWindow):
         self.export_button.clicked.connect(self._on_export)
         self.cancel_button.clicked.connect(self._on_cancel)
         self.model_combo.currentIndexChanged.connect(self._on_model_changed)
+        self.backend_combo.currentIndexChanged.connect(self._on_backend_changed)
         self.settings_button.clicked.connect(self._open_settings)
-        self.account_button.clicked.connect(lambda: self._open_account_dialog(auto_close=False))
+        self.account_button.clicked.connect(self._on_account_button)
         self.input.submitted.connect(self._on_send)
 
         self.bridge.textReceived.connect(self._on_text)
         self.bridge.toolCall.connect(self._on_tool_call)
+        self.bridge.statusChanged.connect(self._on_backend_status)
         self.bridge.turnEnded.connect(self._on_turn_end)
         self.bridge.permissionRequested.connect(self._on_permission_request)
         self.bridge.modelsChanged.connect(self._refresh_models)
         self.bridge.creditsChanged.connect(self._refresh_credits)
         self.bridge.logMessage.connect(self._on_log)
         self.bridge.connectResult.connect(self._on_connect_result)
+        self.bridge.localSetupNeeded.connect(self._on_local_setup_needed)
         self.bridge.promptFinished.connect(self._on_prompt_finished)
         self.bridge.modelApplied.connect(self._on_model_applied)
         self.bridge.setupNeeded.connect(self._on_setup_needed)
         self.bridge.setupReady.connect(self._connect_agent)
 
-    def _wire_client_callbacks(self) -> None:
-        self.client.on_text = self.bridge.textReceived.emit
-        self.client.on_tool_call = self.bridge.toolCall.emit
-        self.client.on_turn_end = self.bridge.turnEnded.emit
-        self.client.on_permission_request = (
+    def _wire_backend_callbacks(self) -> None:
+        backend = self.backend
+        backend.on_text = self.bridge.textReceived.emit
+        backend.on_tool_call = self.bridge.toolCall.emit
+        backend.on_status = self.bridge.statusChanged.emit
+        backend.on_turn_end = self.bridge.turnEnded.emit
+        backend.on_permission_request = (
             lambda rid, tool, opts: self.bridge.permissionRequested.emit(rid, tool, opts)
         )
-        self.client.on_models_changed = self.bridge.modelsChanged.emit
-        self.client.on_credits_changed = self.bridge.creditsChanged.emit
-        self.client.on_log = self.bridge.logMessage.emit
+        backend.on_models_changed = self.bridge.modelsChanged.emit
+        backend.on_credits_changed = self.bridge.creditsChanged.emit
+        backend.on_log = self.bridge.logMessage.emit
+
+    # ── volba AI ──────────────────────────────────────────────
+
+    def _apply_backend_ui(self) -> None:
+        """Popisky, které se liší podle zvoleného backendu."""
+        local = self._kind == LOCAL
+        self.subtitle_label.setText(
+            "Bezpečnostní analýza kódu · offline" if local else "Bezpečnostní analýza kódu · agent: Kiro"
+        )
+        self.account_button.setText("MODELY" if local else "ÚČET")
+        self.account_button.setToolTip(
+            "Stažení runtime llama.cpp a lokálních modelů, volba grafiky/CPU"
+            if local
+            else "Kiro CLI a přihlášení k účtu Kiro"
+        )
+        self.model_combo.setToolTip(
+            "Lokální model, kterým se kód analyzuje" if local else "Model, kterým agent provede analýzu"
+        )
+        if local:
+            self.credits_label.setVisible(False)
+
+    def _start_backend(self) -> None:
+        if self._kind == LOCAL:
+            self._connect_local()
+        else:
+            self._bootstrap()
+
+    def _on_backend_changed(self, index: int) -> None:
+        if self._suppress_backend_signal or index < 0:
+            return
+        kind = self.backend_combo.itemData(index)
+        if kind == self._kind:
+            return
+        if self._busy:
+            self._suppress_backend_signal = True
+            self.backend_combo.setCurrentIndex(self.backend_combo.findData(self._kind))
+            self._suppress_backend_signal = False
+            self._set_status("Počkej, až doběhne analýza")
+            return
+
+        self.settings.backend = kind
+        save_settings(self.settings)
+        self._disconnect_agent()
+        self._apply_backend_ui()
+        self._append("system", f"Přepínám AI na **{BACKEND_LABELS[kind]}**…")
+        self._start_backend()
+
+    def _on_account_button(self) -> None:
+        if self._kind == LOCAL:
+            self._open_local_dialog(auto=False)
+        else:
+            self._open_account_dialog(auto_close=False)
 
     # ── připojení k agentovi ──────────────────────────────────
 
@@ -645,6 +770,8 @@ class MainWindow(QMainWindow):
         threading.Thread(target=worker, daemon=True).start()
 
     def _on_setup_needed(self, missing: str) -> None:
+        if self._kind != KIRO:
+            return  # mezitím přepnuto na lokální model
         self._logged_in = False
         self._set_status(self._idle_status())
         if missing == "cli":
@@ -675,7 +802,7 @@ class MainWindow(QMainWindow):
 
     def _on_account_dialog_closed(self, _result: int) -> None:
         dialog = self._account_dialog
-        if dialog is None:
+        if dialog is None or self._kind != KIRO:
             return
         if dialog.is_ready():
             # po přihlášení / změně účtu je potřeba nový kiro-cli proces
@@ -689,64 +816,91 @@ class MainWindow(QMainWindow):
         if not self._connected:
             self._append("system", "Bez přihlášení ke Kiro nejde analyzovat. Otevři **ÚČET**, až budeš chtít pokračovat.")
 
-    def _disconnect_agent(self) -> None:
+    def _disconnect_agent(self, *, stop: bool = True) -> Backend:
+        """Odpojí aktuální backend. Vrací ho, aby šel zastavit i jinde (stop=False)."""
         self._connect_attempt += 1  # rozběhnutý pokus o připojení se zahodí
         self._connected = False
-        try:
-            self.client.stop()
-        except Exception:  # noqa: BLE001 - zavírání nesmí shodit GUI
-            pass
+        self._connecting = False
+        backend = self.backend
+        if stop:
+            # lokální server se může vypínat pár sekund - GUI na to nečeká
+            threading.Thread(target=backend.stop, daemon=True).start()
         self._set_controls_enabled(False)
         self.model_combo.setEnabled(False)
+        return backend
 
-    def _connect_agent(self, cli_path: str) -> None:
-        """(Znovu) spustí `kiro-cli acp --agent codefender` a založí session."""
-        self._disconnect_agent()
-        self._logged_in = True
-        self.client = AcpClient(workspace=WORKSPACE, cli_path=cli_path or None)
-        self._wire_client_callbacks()
-        self._set_status("Spouštím Kiro agenta…", animated=True)
+    def _connect_backend(self, backend: Backend, status: str) -> None:
+        """Společný start backendu v pracovním vlákně (Kiro i lokální)."""
+        # starý backend se zastaví ve vlákně před startem nového - dva modely
+        # by se jinak na chvíli přetahovaly o paměť grafiky
+        previous = self._disconnect_agent(stop=False)
+        self.backend = backend
+        self._wire_backend_callbacks()
+        self._connecting = True
+        self._set_status(status, animated=True)
 
         attempt = self._connect_attempt
-        client = self.client
 
         def worker() -> None:
+            previous.stop()
+            if attempt != self._connect_attempt:
+                return
             try:
-                client.start()
-                client.initialize()
-                client.new_session()
+                backend.connect()
             except KiroCliNotFoundError as exc:
                 self.bridge.connectResult.emit(attempt, False, str(exc))
                 return
-            except AcpError as exc:
-                tail = client.stderr_tail()
-                detail = f"{exc}"
-                if tail:
-                    detail += f"\n\nVýstup kiro-cli:\n{tail}"
-                self.bridge.connectResult.emit(attempt, False, detail)
+            except LocalSetupRequired as exc:
+                self.bridge.localSetupNeeded.emit(attempt, str(exc))
                 return
-            except Exception as exc:  # noqa: BLE001 - musíme to ukázat uživateli
-                self.bridge.connectResult.emit(attempt, False, f"Neočekávaná chyba: {exc}")
+            except Exception as exc:  # noqa: BLE001 - AcpError, LocalModelError… - uživatel to musí vidět
+                self.bridge.connectResult.emit(attempt, False, str(exc) or exc.__class__.__name__)
                 return
             self.bridge.connectResult.emit(attempt, True, "")
 
         threading.Thread(target=worker, daemon=True).start()
 
+    def _connect_agent(self, cli_path: str) -> None:
+        """(Znovu) spustí `kiro-cli acp --agent codefender` a založí session."""
+        if self._kind != KIRO:
+            return  # mezitím přepnuto na lokální model
+        self._logged_in = True
+        self._connect_backend(KiroBackend(WORKSPACE, cli_path=cli_path or None), "Spouštím Kiro agenta…")
+
+    def _connect_local(self) -> None:
+        """Spustí llama.cpp server s vybraným lokálním modelem."""
+        self._logged_in = True
+        backend = LocalBackend(steering_dir(), self.settings.local_model, self.settings.local_device)
+        self._connect_backend(backend, "Spouštím lokální model…")
+
     def _on_connect_result(self, attempt: int, ok: bool, message: str) -> None:
         if attempt != self._connect_attempt:
             return  # mezitím proběhlo odhlášení nebo nové připojení
+        self._connecting = False
         if not ok:
             self._set_status("Nepřipojeno")
-            self._append("error", f"**Agenta nelze spustit**\n\n```\n{message}\n```")
+            what = "Lokální model nelze spustit" if self._kind == LOCAL else "Agenta nelze spustit"
+            text = f"**{what}**\n\n```\n{message}\n```"
+            if self._kind == LOCAL:
+                text += "\n\nZkontroluj okno **MODELY** (zařízení zkus přepnout na „Jen procesor“), nebo přepni AI na Kiro."
+            self._append("error", text)
             self._set_controls_enabled(False)
             return
 
         self._connected = True
         self._set_status(self._idle_status())
 
+        if self._kind == LOCAL and self.backend.current_model():
+            if self.settings.local_model != self.backend.current_model():
+                self.settings.local_model = self.backend.current_model() or ""
+                save_settings(self.settings)
+
         self._refresh_models()
         if self._greeted:
-            self._append("system", "Agent je znovu připojený.")
+            if self._kind == LOCAL:
+                self._append("system", f"Lokální model je připravený ({self.backend.status_text()}).")
+            else:
+                self._append("system", "Agent Kiro je připojený.")
         else:
             self._append("system", self._greeting())
             self._greeted = True
@@ -754,8 +908,20 @@ class MainWindow(QMainWindow):
         self._set_controls_enabled(True)
         self.input.setFocus()
 
+    def _on_local_setup_needed(self, attempt: int, message: str) -> None:
+        if attempt != self._connect_attempt:
+            return
+        self._connecting = False
+        self._set_status("Lokální model není připravený")
+        self._append(
+            "system",
+            f"{message}\n\nV okně **MODELY** stáhneš runtime llama.cpp a model – jen jednou, "
+            "pak lokální režim funguje bez internetu.",
+        )
+        self._open_local_dialog(auto=True)
+
     def _greeting(self) -> str:
-        return (
+        text = (
             "🛡️  **CODEfender** – bezpečnostní analytik kódu\n\n"
             "Analyzuji předložený kód a hledám bezpečnostní slabiny, chyby v kódu "
             "a potenciální rizika. Nálezy seřadím podle závažnosti a ke každému "
@@ -763,12 +929,58 @@ class MainWindow(QMainWindow):
             "Vlož kód do chatu nebo přilož soubor k analýze.\n\n"
             "**Podporované jazyky:** Python, PHP, JavaScript, C++, SQL"
         )
+        if self._kind == LOCAL:
+            text += (
+                f"\n\n💻 Běžím v **lokálním režimu** ({self.backend.status_text()}) – bez internetu, "
+                "ale méně spolehlivě než Kiro. Nálezy ber jako orientační."
+            )
+        return text
+
+    # ── okno MODELY (lokální režim) ───────────────────────────
+
+    def _open_local_dialog(self, *, auto: bool) -> None:
+        if self._busy:
+            self._set_status("Počkej, až doběhne analýza")
+            return
+        if self._local_dialog is None:
+            self._local_dialog = LocalModelsDialog(self)
+            self._local_dialog.finished.connect(self._on_local_dialog_closed)
+        if self._local_dialog.isVisible():
+            self._local_dialog.raise_()
+            self._local_dialog.activateWindow()
+            return
+        active = self.backend.current_model() if (self._kind == LOCAL and self._connected) else ""
+        self._local_dialog.open_dialog(self.settings.local_model, self.settings.local_device, active or "")
+
+    def _on_local_dialog_closed(self, result: int) -> None:
+        dialog = self._local_dialog
+        if dialog is None or self._kind != LOCAL:
+            return
+        # i po ZAVŘÍT: když se v okně právě všechno stáhlo, není důvod nechat režim nepřipravený
+        offline = not (self._connected or self._connecting)
+        accepted = int(result) == QDialog.DialogCode.Accepted.value
+        if dialog.is_ready() and (accepted or (dialog.changed and offline)):
+            changed = (
+                dialog.selected_model != self.settings.local_model
+                or dialog.selected_device != self.settings.local_device
+            )
+            self.settings.local_model = dialog.selected_model
+            self.settings.local_device = dialog.selected_device
+            save_settings(self.settings)
+            if changed or not (self._connected or self._connecting):
+                self._connect_local()
+            return
+        if not (self._connected or self._connecting):
+            self._append(
+                "system",
+                "Lokální model zatím není připravený. Otevři **MODELY**, nebo v hlavičce přepni AI na Kiro.",
+            )
 
     # ── modely ────────────────────────────────────────────────
 
     def _refresh_models(self) -> None:
-        models = self.client.available_models()
-        current = self.client.current_model()
+        models = self.backend.available_models()
+        current = self.backend.current_model()
 
         self._suppress_model_signal = True
         self.model_combo.clear()
@@ -779,6 +991,10 @@ class MainWindow(QMainWindow):
             self.model_combo.setToolTip(
                 "Agent nenabídl seznam modelů – použije se model nastavený v Kiru."
             )
+        elif len(models) == 1 and self._kind == LOCAL:
+            self.model_combo.addItem(models[0].name or models[0].id, models[0].id)
+            self.model_combo.setEnabled(False)
+            self.model_combo.setToolTip("Další lokální modely stáhneš v okně MODELY.")
         else:
             for model in models:
                 label = model.name or model.id
@@ -808,11 +1024,12 @@ class MainWindow(QMainWindow):
 
         label = self.model_combo.itemText(index)
         self._set_busy(True, f"Přepínám na {label}…")
+        backend = self.backend
 
         def worker() -> None:
             try:
-                self.client.set_model(model_id)
-            except AcpError as exc:
+                backend.set_model(model_id)
+            except Exception as exc:  # noqa: BLE001 - AcpError / LocalModelError
                 self.bridge.modelApplied.emit(False, str(exc))
                 return
             self.bridge.modelApplied.emit(True, label)
@@ -822,14 +1039,19 @@ class MainWindow(QMainWindow):
     # ── kredity ───────────────────────────────────────────────
 
     def _refresh_credits(self) -> None:
-        used = self.client.session_credits_used
-        unit = self.client.credit_unit
+        if not self.backend.has_credits:
+            return
+        used = self.backend.credits_used
+        unit = self.backend.credit_unit
         self.credits_label.setText(f"💳 {used:.2f} {unit}")
         self.credits_label.setVisible(True)
 
     def _on_model_applied(self, ok: bool, message: str) -> None:
         self._set_busy(False)
         if ok:
+            if self._kind == LOCAL:
+                self.settings.local_model = self.backend.current_model() or ""
+                save_settings(self.settings)
             self._append("system", f"Model přepnut na **{message}**.")
         else:
             self._append("error", f"Model se nepodařilo přepnout: {message}")
@@ -1027,39 +1249,17 @@ class MainWindow(QMainWindow):
         if not typed and not self._attached:
             return
 
-        blocks = []
+        request = AnalysisRequest(
+            text=typed,
+            files=[AttachedFile(path.name, content, path) for path, content in self._attached],
+        )
         transcript_parts = []
-
         if self._attached:
-            if len(self._attached) == 1:
-                default_instruction = (
-                    f"Analyzuj přiložený soubor `{self._attached[0][0].name}` "
-                    "a najdi bezpečnostní slabiny."
-                )
-            else:
-                names = ", ".join(f"`{p.name}`" for p, _ in self._attached)
-                default_instruction = (
-                    f"Analyzuj přiložené soubory ({names}) a najdi bezpečnostní slabiny."
-                )
-            instruction = typed or default_instruction
-
-            file_sections = "\n\n".join(
-                f"Soubor k analýze: `{path.name}`\n\n```\n{content}\n```"
-                for path, content in self._attached
-            )
-            blocks.append(text_block(f"{instruction}\n\n{file_sections}"))
-
-            # resource blok jen když ho agent umí (kiro-cli 2.16.2 ne)
-            if self.client.supports_embedded_context():
-                for path, content in self._attached:
-                    blocks.append(resource_block(path, content))
-
-            transcript_parts.append(instruction)
+            transcript_parts.append(request.instruction)
             for path, content in self._attached:
                 lines = content.count("\n") + 1
                 transcript_parts.append(f"*📎 příloha: `{path.name}` ({lines} řádků)*")
         else:
-            blocks.append(text_block(typed))
             transcript_parts.append(typed)
 
         self._append("user", "\n\n".join(transcript_parts))
@@ -1071,16 +1271,15 @@ class MainWindow(QMainWindow):
         self._agent_buffer = ""
         self._streaming = True
         self._messages.append(("agent", ""))
+        self._agent_index = len(self._messages) - 1
         self._set_busy(True, "Analyzuji…")
+        backend = self.backend
 
         def worker() -> None:
             try:
-                reason = self.client.prompt(blocks)
-            except AcpError as exc:
-                self.bridge.promptFinished.emit(False, str(exc))
-                return
-            except Exception as exc:  # noqa: BLE001
-                self.bridge.promptFinished.emit(False, f"Neočekávaná chyba: {exc}")
+                reason = backend.analyze(request)
+            except Exception as exc:  # noqa: BLE001 - AcpError, LocalModelError, … - uživatel to musí vidět
+                self.bridge.promptFinished.emit(False, str(exc) or exc.__class__.__name__)
                 return
             self.bridge.promptFinished.emit(True, reason)
 
@@ -1094,13 +1293,16 @@ class MainWindow(QMainWindow):
         if not ok:
             message = f"**Chyba při analýze**\n\n```\n{detail}\n```"
             # "Internal error" bývá skoro vždycky vypršené přihlášení kiro-cli
-            if not self._logged_in or "Internal error" in detail:
+            if self._kind == KIRO and (not self._logged_in or "Internal error" in detail):
                 message += (
                     "\n\nPravděpodobně vypršelo přihlášení ke Kiro. "
                     "Klikni na **ÚČET** a přihlas se znovu."
                 )
             self._append("error", message)
             return
+
+        if self.backend.emits_kb_proposals:
+            self._process_kb_proposals()
 
         if detail == "cancelled":
             self._append("system", "Analýza přerušena uživatelem.")
@@ -1118,7 +1320,7 @@ class MainWindow(QMainWindow):
         if not self._busy:
             return
         try:
-            self.client.cancel()
+            self.backend.cancel()
         except AcpError as exc:
             self._append("error", f"Přerušení selhalo: {exc}")
         else:
@@ -1126,22 +1328,39 @@ class MainWindow(QMainWindow):
 
     # ── příjem od agenta ──────────────────────────────────────
 
+    def _visible_agent_text(self, *, streaming: bool) -> str:
+        """Text odpovědi bez strojových bloků ```codefender-kb``` (ty zpracuje aplikace)."""
+        if not self.backend.emits_kb_proposals:
+            return self._agent_buffer
+        return split_kb_blocks(self._agent_buffer, streaming=streaming)[0]
+
+    def _set_agent_message(self, text: str) -> None:
+        index = self._agent_index
+        if 0 <= index < len(self._messages) and self._messages[index][0] == "agent":
+            self._messages[index] = ("agent", text)
+        else:
+            self._messages.append(("agent", text))
+            self._agent_index = len(self._messages) - 1
+
     def _on_text(self, chunk: str) -> None:
         """Streamovaný kousek textu od agenta - buferujeme a překreslíme s throttle."""
         if not chunk:
             return
         self._agent_buffer += chunk
-        if self._messages and self._messages[-1][0] == "agent":
-            self._messages[-1] = ("agent", self._agent_buffer)
-        else:
-            self._messages.append(("agent", self._agent_buffer))
+        self._set_agent_message(self._visible_agent_text(streaming=True))
         # timer zabrání překreslení při každém chunk (GUI by se zadýchalo)
         if not self._render_timer.isActive():
             self._render_timer.start()
 
     def _flush_agent_buffer(self) -> None:
-        if self._messages and self._messages[-1][0] == "agent" and not self._messages[-1][1]:
-            self._messages.pop()
+        index = self._agent_index
+        if 0 <= index < len(self._messages) and self._messages[index][0] == "agent":
+            text = self._visible_agent_text(streaming=False)
+            if text:
+                self._messages[index] = ("agent", text)
+            else:
+                self._messages.pop(index)
+                self._agent_index = -1
         self._render_timer.stop()
         self._render()
 
@@ -1151,6 +1370,75 @@ class MainWindow(QMainWindow):
             self._set_status(f"Nástroj: {title}")
         elif self._busy:
             self._set_status("Analyzuji…")
+
+    def _on_backend_status(self, text: str) -> None:
+        """Průběh od backendu (načítání modelu, analýza souboru…) - jen do status baru."""
+        if text and (self._busy or self._connecting):
+            self._set_status(text, animated=True)
+
+    # ── nové slabiny navržené agentem ─────────────────────────
+
+    def _process_kb_proposals(self) -> None:
+        """
+        Bloky ```codefender-kb``` z poslední odpovědi Kira: ověřit, nechat
+        potvrdit uživatelem a zapsat do agent-vulnerabilities-db.md.
+        """
+        _clean, blocks = split_kb_blocks(self._agent_buffer)
+        if not blocks:
+            return
+        folder = steering_dir()
+        for raw in blocks[:MAX_PROPOSALS_PER_REPLY]:
+            try:
+                proposal = parse_proposal(raw)
+            except KbProposalError as exc:
+                self._append("system", f"Návrh nové slabiny od agenta nejde zapsat: {exc}.")
+                continue
+            number, duplicate = prepare_entry(folder, proposal)
+            if duplicate is not None:
+                where = "hlavní databázi" if duplicate.source == "main" else f"`{AGENT_DB_NAME}`"
+                self._append(
+                    "system",
+                    f"Agent navrhl slabinu **{proposal.title}**, ta už je ale v {where} "
+                    f"jako „{duplicate.title}“ – nic se nezapsalo.",
+                )
+                continue
+            if not self._confirm_kb_proposal(proposal, number):
+                self._append("system", f"Zápis slabiny **{proposal.title}** do `{AGENT_DB_NAME}` jsi odmítl.")
+                continue
+            try:
+                written = append_agent_entry(folder, proposal)
+            except KbProposalError as exc:
+                self._append("error", f"Zápis do `{AGENT_DB_NAME}` selhal: {exc}")
+                continue
+            self._append("system", f"📝 Nová slabina zapsána do `{AGENT_DB_NAME}` ➟ {written.title}")
+        if len(blocks) > MAX_PROPOSALS_PER_REPLY:
+            self._append(
+                "system",
+                f"Agent poslal {len(blocks)} návrhů najednou – zpracoval jsem jen první {MAX_PROPOSALS_PER_REPLY}.",
+            )
+
+    def _confirm_kb_proposal(self, proposal: KbProposal, number: int) -> bool:
+        """Uživatel musí zápis potvrdit - návrh mohl ovlivnit i text analyzovaného kódu."""
+        box = QMessageBox(self)
+        box.setWindowTitle(f"{APP_TITLE} – nová slabina")
+        box.setIcon(QMessageBox.Icon.Question)
+        box.setText(
+            f"Agent našel slabinu, která ve znalostní bázi chybí. Zapsat ji do {AGENT_DB_NAME}?"
+        )
+        identify = "\n".join(f"• {item}" for item in proposal.identify)
+        fix = "\n".join(f"• {item}" for item in proposal.fix)
+        box.setInformativeText(
+            f"{LANGUAGE_LABELS.get(proposal.language, proposal.language)} · {number}. {proposal.title}\n\n"
+            f"Popis: {proposal.description}\n\n"
+            f"Jak identifikovat:\n{identify}\n\n"
+            f"Jak vyřešit:\n{fix}"
+        )
+        write_button = box.addButton("ZAPSAT", QMessageBox.ButtonRole.AcceptRole)
+        skip_button = box.addButton("NEZAPISOVAT", QMessageBox.ButtonRole.RejectRole)
+        box.setDefaultButton(write_button)
+        box.setEscapeButton(skip_button)
+        box.exec()
+        return box.clickedButton() is write_button
 
     def _on_turn_end(self, reason: str) -> None:
         self._streaming = False
@@ -1168,7 +1456,7 @@ class MainWindow(QMainWindow):
 
         if not opts:
             # nic k odsouhlasení - odmítni bez ptaní
-            self.client.respond_permission(request_id, None)
+            self.backend.respond_permission(request_id, None)
             return
 
         box = QMessageBox(self)
@@ -1191,7 +1479,7 @@ class MainWindow(QMainWindow):
         clicked = box.clickedButton()
         chosen = button_map.get(clicked)
 
-        self.client.respond_permission(request_id, chosen)
+        self.backend.respond_permission(request_id, chosen)
 
         if chosen is None:
             self._append("system", f"Spuštění nástroje `{tool_name}` bylo zamítnuto.")
@@ -1233,13 +1521,11 @@ class MainWindow(QMainWindow):
 
     def _idle_status(self) -> str:
         """Text stavu, když agent nic nedělá."""
-        if not self._logged_in:
+        if self._kind == KIRO and not self._logged_in:
             return "Nepřihlášeno · klikni na ÚČET"
         if not self._connected:
-            return "Nepřipojeno"
-        agent_name = self.client.agent_info.get("name", "kiro-cli")
-        agent_version = self.client.agent_info.get("version", "")
-        return f"Připojeno · {agent_name} {agent_version}".strip()
+            return "Nepřipojeno · klikni na MODELY" if self._kind == LOCAL else "Nepřipojeno"
+        return self.backend.status_text()
 
     def _set_status(self, text: str, *, animated: bool = False) -> None:
         """Nastaví text status baru. `animated=True` přidá rotující ASCII spinner."""
@@ -1270,8 +1556,9 @@ class MainWindow(QMainWindow):
         self.attach_button.setEnabled(not busy and self._connected)
         self.cancel_button.setEnabled(busy)
         self.account_button.setEnabled(not busy)
+        self.backend_combo.setEnabled(not busy)
         self.model_combo.setEnabled(
-            not busy and self._connected and self.client.supports_model_switching()
+            not busy and self._connected and self.backend.supports_model_switching()
         )
         self.input.setReadOnly(busy)
 
@@ -1494,9 +1781,13 @@ class MainWindow(QMainWindow):
     def closeEvent(self, event) -> None:  # noqa: N802 - Qt API
         if self._account_dialog is not None:
             self._account_dialog.shutdown()
+        if self._local_dialog is not None:
+            self._local_dialog.shutdown()
+        # lokální server končí s aplikací (pojistkou je Job Object, viz local/server.py)
+        self._connect_attempt += 1
         try:
-            self.client.stop()
-        except Exception:
+            self.backend.stop()
+        except Exception:  # noqa: BLE001 - zavírání nesmí selhat
             pass
         super().closeEvent(event)
 

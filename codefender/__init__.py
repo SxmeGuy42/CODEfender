@@ -1,3 +1,3 @@
-"""CODEfender - desktopový klient pro bezpečnostní analýzu kódu Kiro agentem."""
+"""CODEfender - desktopový klient pro bezpečnostní analýzu kódu (agent Kiro nebo lokální model)."""
 
-__version__ = "4.0.0"
+__version__ = "4.1.0"

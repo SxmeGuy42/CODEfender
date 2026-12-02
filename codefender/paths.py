@@ -4,8 +4,8 @@ Cesty aplikace.
 Ze zdrojáků (`python run.py`) je všechno v repozitáři. V zabalené .exe verzi
 (PyInstaller) leží přibalená data v read-only složce `sys._MEIPASS`, takže
 konfiguraci agenta (.kiro/) zkopírujeme do zapisovatelné složky uživatele.
-Kiro CLI ji potřebuje jako pracovní adresář a agent do ní zapisuje nové
-slabiny (agent-vulnerabilities-db.md).
+Kiro CLI ji potřebuje jako pracovní adresář a aplikace do ní zapisuje nové
+slabiny, které agent navrhne (agent-vulnerabilities-db.md).
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ IS_FROZEN = bool(getattr(sys, "frozen", False))
 # podsložky .kiro/, které aplikace potřebuje - nic jiného se nepřibaluje
 KIRO_SUBDIRS = ("agents", "steering")
 
-# soubor, do kterého agent sám zapisuje - při aktualizaci ho nepřepisujeme
+# soubor, který se plní za běhu (nové slabiny od agenta) - při aktualizaci ho nepřepisujeme
 AGENT_OWNED_FILES = {"agent-vulnerabilities-db.md"}
 
 _BUNDLE_HASH_FILE = ".bundle-hash"
@@ -47,6 +47,11 @@ def agent_workspace() -> Path:
     if IS_FROZEN:
         return user_data_dir() / "workspace"
     return bundle_dir()
+
+
+def steering_dir() -> Path:
+    """Steering files agenta včetně znalostní báze (čte je Kiro i lokální model)."""
+    return agent_workspace() / ".kiro" / "steering"
 
 
 def browse_start_dir() -> Path:
