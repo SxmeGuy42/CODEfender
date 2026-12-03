@@ -22,11 +22,11 @@ CODEfender/
 │   │   ├── vulnerabilities-db.md    # Katalog slabin
 │   │   ├── agent-vulnerabilities-db.md # Nové slabiny navržené agentem (zapisuje aplikace)
 │   │   └── output-format.md         # Formát výstupu
-│   ├── agents/
-│   │   └── codefender.json          # Definice custom agenta `codefender`
-│   └── hooks/                       # Kiro hooks (volitelné)
+│   └── agents/
+│       └── codefender.json          # Definice custom agenta `codefender`
 │
 ├── codefender/                      # 🖥️ Desktopová aplikace (GUI klient)
+│   ├── __init__.py                  # Verze aplikace (`__version__`)
 │   ├── acp_client.py                # ACP klient – komunikace s `kiro-cli acp`
 │   ├── backend.py                   # Společné rozhraní AI: Kiro / lokální model
 │   ├── knowledge.py                 # Čtení znalostní báze, ověřený zápis nových slabin
@@ -68,16 +68,15 @@ CODEfender/
 │
 ├── scripts/                         # 🔧 Pomocné skripty
 │   ├── install.ps1                  # Instalace Python závislostí
-│   ├── run-app.ps1                  # Spuštění ze zdrojáků
 │   ├── build-exe.ps1                # Sestavení CODEfender.exe + ZIP
 │   └── build_assets.py              # Ikona .ico + informace o verzi pro .exe
 │
+├── LICENSE                          # Licence MIT
 ├── codefender.spec                  # PyInstaller konfigurace .exe
 ├── run.py                           # ▶️ Hlavní spouštěcí skript aplikace
 ├── .gitignore
 ├── requirements.txt                 # 📦 Python závislosti
-├── requirements-build.txt           # 📦 Nástroje pro sestavení .exe
-└── package.json                     # 📦 Node.js závislosti (ESLint toolchain)
+└── requirements-build.txt           # 📦 Nástroje pro sestavení .exe
 
 
 
@@ -92,9 +91,13 @@ CODEfender/
 
 #### **Kde se ukládají výstupy**
 
-* Reporty agenta se zobrazují přímo v GUI chatu – nejsou trvale ukládané.
-* Analyzovaný vložený text/soubory se dočasně zpracovávají v paměti nebo systémovém temp adresáři agenta.
-* Výstupy testování (pokud se provádí) se generují dočasně a nejsou součástí běžného použití aplikace.
+* Reporty se zobrazují přímo v GUI chatu, trvale se uloží jen přes `EXPORT` (`.txt`/`.md`).
+* Aplikace analyzovaný kód neukládá na disk; v režimu Kiro ho posílá ke zpracování do Kiro.
+* Nové slabiny potvrzené uživatelem → `agent-vulnerabilities-db.md` (v `.exe` verzi v `%LOCALAPPDATA%\CODEfender\workspace\.kiro\steering\`).
+* Nastavení (zvolená AI, lokální model, zařízení) → `%LOCALAPPDATA%\CODEfender\settings.json`.
+* Lokální režim (runtime llama.cpp, modely, log serveru) → `%LOCALAPPDATA%\CODEfender\local\`.
+* Log `.exe` verze → `%LOCALAPPDATA%\CODEfender\codefender.log`.
+* Výstupy testování se do repozitáře neukládají.
 
 
 
@@ -103,7 +106,8 @@ CODEfender/
 **`.kiro/steering/`**
 - Obsahuje pravidla, kterými se agent řídí při každé analýze
 - Načítá je Kiro agent automaticky při startu ACP session
-- Editace = okamžitá změna chování agenta při další session
+- Lokální režim z nich čte znalostní bázi (`vulnerabilities-db.md`, `agent-vulnerabilities-db.md`)
+- Editace = změna chování agenta při další session (v `.exe` verzi až po novém sestavení)
 
 **`.kiro/agents/codefender.json`**
 - Definuje agenta `codefender`: povolené nástroje, permissions, odkaz na steering
@@ -126,7 +130,7 @@ CODEfender/
 
 #### **Pravidla pro rozšiřování struktury**
 
-* Nový SAST nástroj → přidat do whitelistu `permissions` v `.kiro/agents/codefender.json` + zmínit v `.kiro/steering/tech.md`
+* Nový SAST nástroj → přidat do `toolsSettings.execute_bash.allowedCommands` v `.kiro/agents/codefender.json` + zmínit v `.kiro/steering/tech.md`
 * Nový jazyk → rozšíření `.kiro/steering/vulnerabilities-db.md` + testovací soubory v `codefender/test_cases/`
 * Změna chování agenta → editace příslušného souboru v `.kiro/steering/`
 * Změna GUI → `codefender/app.py`, styl v `codefender/ui_theme.py`

@@ -1,8 +1,8 @@
 """
 CODEfender - spouštěč desktopové aplikace.
 
-Vlastní analýzu neřeší, jen nabootuje GUI. Práci dělá Kiro agent `codefender`
-podle steering files v .kiro/.
+Vlastní analýzu neřeší, jen nabootuje GUI. Analyzuje agent Kiro `codefender`
+(steering files v .kiro/) nebo lokální model (codefender/local/).
 """
 
 import sys

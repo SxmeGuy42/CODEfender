@@ -1,11 +1,12 @@
-# Instalace závislostí CODEfenderu (Python + Node + kontrola Kiro CLI).
+# Instalace zavislosti CODEfenderu pro beh ze zdrojaku (Python balicky + kontrola Kiro CLI).
+# Skript je zamerne bez diakritiky - Windows PowerShell 5.1 cte soubory bez BOM jako ANSI.
 
 Write-Host "CODEfender - instalace zavislosti" -ForegroundColor Cyan
 Write-Host ""
 
 Set-Location (Split-Path $PSScriptRoot -Parent)
 
-# ── Python ────────────────────────────────────────────────
+# -- Python ----------------------------------------------------
 Write-Host "Kontroluji Python..." -ForegroundColor Gray
 $pythonVersion = py --version 2>&1
 if ($LASTEXITCODE -eq 0) {
@@ -21,17 +22,7 @@ Write-Host "Instaluji Python balicky (PySide6, SAST nastroje)..." -ForegroundCol
 py -m pip install --upgrade pip
 py -m pip install -r requirements.txt
 
-# ── Node.js (volitelné - jen pro ESLint) ─────────────────
-Write-Host ""
-if (Get-Command npm -ErrorAction SilentlyContinue) {
-    Write-Host "Instaluji Node.js balicky (ESLint toolchain)..." -ForegroundColor Cyan
-    npm install
-} else {
-    # bez npm prostě jen JavaScript analýza nefunguje, není to fatal
-    Write-Host "npm nenalezen - ESLint analyza JavaScriptu nebude dostupna." -ForegroundColor Yellow
-}
-
-# ── Kiro CLI (samotného agenta neinstalujeme, jen zkontrolujeme) ──
+# -- Kiro CLI (samotne kiro-cli neinstalujeme, jen zkontrolujeme) --
 Write-Host ""
 if (Get-Command kiro-cli -ErrorAction SilentlyContinue) {
     Write-Host "Kiro CLI je nainstalovano." -ForegroundColor Green
@@ -44,6 +35,6 @@ Write-Host ""
 Write-Host "Instalace dokoncena." -ForegroundColor Green
 Write-Host ""
 Write-Host "Dalsi kroky:" -ForegroundColor Cyan
-Write-Host "1. Spust aplikaci:  .\scripts\run-app.ps1   (nebo: py run.py)" -ForegroundColor White
-Write-Host "2. Kiro CLI a prihlaseni vyresi okno UCET v aplikaci" -ForegroundColor White
+Write-Host "1. Spust aplikaci:  py run.py" -ForegroundColor White
+Write-Host "2. Kiro CLI a prihlaseni vyresi okno UCET, lokalni model okno MODELY" -ForegroundColor White
 Write-Host ""

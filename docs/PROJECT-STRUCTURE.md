@@ -14,9 +14,8 @@ CODEfender/
 │   │   ├── vulnerabilities-db.md
 │   │   ├── agent-vulnerabilities-db.md  # nové slabiny od agenta (zapisuje aplikace)
 │   │   └── output-format.md
-│   ├── agents/
-│   │   └── codefender.json         #   nástroje, permissions, welcomeMessage
-│   └── hooks/                      #   Kiro hooks (volitelné)
+│   └── agents/
+│       └── codefender.json         #   nástroje, permissions, welcomeMessage
 │
 ├── codefender/                     # Desktopová aplikace
 │   ├── __init__.py                 #   __version__
@@ -51,18 +50,14 @@ CODEfender/
 │
 ├── scripts/
 │   ├── install.ps1                 #   závislosti pro běh ze zdrojáků
-│   ├── run-app.ps1                 #   spuštění ze zdrojáků
 │   ├── build-exe.ps1               #   sestavení CODEfender.exe + ZIP
 │   └── build_assets.py             #   ikona .ico + informace o verzi pro .exe
 │
-├── results/                        # Výstupy testování (metriky, csv)
-│   └── .gitkeep                    #   složka je ignorována v gitu
-│
+├── LICENSE                         # licence MIT
 ├── codefender.spec                 # PyInstaller konfigurace .exe
-├── run.py
-├── requirements.txt
-├── requirements-build.txt          # PyInstaller + Pillow (jen pro sestavení)
-└── package.json
+├── run.py                          # spouštěč aplikace
+├── requirements.txt                # PySide6 + SAST nástroje Bandit a Semgrep
+└── requirements-build.txt          # PyInstaller + Pillow (jen pro sestavení)
 ```
 
 ---
@@ -73,7 +68,7 @@ CODEfender/
  start (CODEfender.exe nebo py run.py)
     │
     ├─ .exe: zkopíruje přibalené .kiro/ do %LOCALAPPDATA%\CODEfender\workspace
-    │        (jen když se obsah změnil; agent-vulnerabilities-db.md zůstává)
+    │        (jen když se obsah změnil; existující agent-vulnerabilities-db.md zůstává)
     ▼
  najde kiro-cli? ── ne ──► okno ÚČET → NAINSTALOVAT KIRO CLI
     │ ano                          (manifest → MSI → SHA-256 → msiexec /passive)
@@ -117,15 +112,15 @@ Sestavení: `.\scripts\build-exe.ps1` (PyInstaller, onedir, bez konzole, bez UPX
 
 ---
 
-## Tok dat při analýze
+## Tok dat při analýze (režim Kiro)
 
 ```
  uživatel
-    │  napíše kód / přiloží soubor, vybere model
+    │  napíše kód / přiloží soubor, vybere AI a model
     ▼
 ┌─────────────────────────────────────────┐
-│ codefender/app.py                       │
-│  · sestaví ContentBlocky (type: text)   │
+│ codefender/app.py + backend.py          │
+│  · KiroBackend sestaví ContentBlocky    │
 │  · vlákno na pozadí, GUI neblokuje      │
 └────────────────┬────────────────────────┘
                  │ session/prompt
@@ -152,6 +147,7 @@ Sestavení: `.\scripts\build-exe.ps1` (PyInstaller, onedir, bez konzole, bez UPX
 ┌─────────────────────────────────────────┐
 │ app.py                                  │
 │  · streamuje text do chatu (throttle)   │
+│  · skryje bloky codefender-kb           │
 │  · QTextBrowser.setMarkdown()           │
 │    → renderuje tabulku nálezů           │
 └────────────────┬────────────────────────┘
@@ -233,7 +229,7 @@ Agent sám nezapisuje: Kiro CLI nemá nástroj omezitelný na jeden soubor a k z
 - **Novější (standard):** `session/new` vrátí `configOptions` s položkou `category: "model"`; změna přes `session/set_config_option`
 - **Starší (kiro-cli 2.x):** `session/new` vrátí `models`; změna přes `session/set_model`
 
-Klient nejdřív zkusí `configOptions`, jinak spadne na legacy variantu. Ověřeno proti **kiro-cli 2.16.2**, které používá legacy cestu.
+Klient nejdřív zkusí `configOptions`, jinak spadne na legacy variantu. Ověřeno proti **kiro-cli 2.16.2**, které používá legacy cestu. Okno ÚČET instaluje aktuální verzi z manifestu Kiro (v době psaní řada 3.x), s tou ověřené není.
 
 Podobně `resource` ContentBlock se posílá jen když agent hlásí `promptCapabilities.embeddedContext: true`. kiro-cli 2.16.2 ho nepodporuje, proto se obsah souboru vkládá do textového bloku.
 
@@ -244,7 +240,7 @@ Podobně `resource` ContentBlock se posílá jen když agent hlásí `promptCapa
 | Vrstva | Omezení |
 |--------|---------|
 | ACP capabilities | klient neinzeruje `fs.writeTextFile` ani `terminal` |
-| Agent permissions | `fs_write` = deny, `shell` = allow jen SAST nástroje |
+| Nástroje agenta | čtení souborů (`fs_read`) a shell omezený na SAST nástroje z allowlistu; zápis (`fs_write`) agent nemá |
 | Denylist | `rm`, `del`, `Remove-Item`, `sudo`, `curl`, `wget`, `Invoke-WebRequest`, `git push` |
 | Nepovolené příkazy | vyžádají potvrzení uživatele dialogem |
 | Velikost vstupu | max 1 MB na soubor, jen textový UTF-8 |
@@ -262,8 +258,11 @@ Kromě chatu a přílohy má okno několik doplňkových prvků:
 
 | Prvek | Kde | Účel |
 |-------|-----|------|
+| `AI:` | hlavička | volba backendu Kiro (cloud) / Lokální (offline), pamatuje se v `settings.json` |
+| `Model:` | hlavička | model Kira, nebo jeden ze stažených lokálních modelů |
+| `ÚČET` / `MODELY` | hlavička | podle zvolené AI: účet Kiro, nebo runtime a modely lokálního režimu |
 | Ikona ⚙ | pravý horní roh | otevře popup `Přizpůsobení` (barva CRT, velikost písma 10-22 px, síla vignette 0-100 %) |
-| 💳 kredity | vedle status baru | kumulativní spotřeba za session z `_kiro.dev/metadata` |
+| 💳 kredity | vedle status baru | jen režim Kiro: kumulativní spotřeba za session z `_kiro.dev/metadata` |
 | `KOPÍROVAT` | tlačítková lišta | poslední odpověď agenta → schránka |
 | `EXPORT` | tlačítková lišta | celá konverzace → `.txt` / `.md` s časovým razítkem |
 | CRT overlay | přes chat browser | vignette (radial gradient) + scan lines, clip path kopíruje `border-radius` |

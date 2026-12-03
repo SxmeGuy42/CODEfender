@@ -10,14 +10,14 @@ Analýzu dělá buď **agent Kiro v cloudu** (nejpřesnější), nebo **lokáln�
 
 ### Hotová aplikace (doporučeno)
 
-1. Stáhni `CODEfender-<verze>-win64.zip` z [Releases](../../releases) a rozbal ho kamkoli.
+1. Stáhni `CODEfender-<verze>-win64.zip` z [Releases](../../releases) a rozbal ho kamkoli. Dokud tam žádný ZIP není, sestav si ho sám (viz Sestavení `.exe` níže).
 2. Spusť `CODEfender.exe`. Python ani terminál nejsou potřeba.
-3. Při prvním spuštění se otevře okno **ÚČET**:
+3. Při prvním spuštění (výchozí AI je Kiro) se otevře okno **ÚČET**:
    - **NAINSTALOVAT KIRO CLI** – aplikace stáhne oficiální instalátor z kiro.dev (asi 350 MB), ověří jeho SHA-256 a nainstaluje ho bez administrátorských práv,
    - **PŘIHLÁSIT SE V PROHLÍŽEČI** – otevře přihlašovací stránku Kiro (GitHub, Google, AWS Builder ID nebo organizace); účet zdarma se dá založit tamtéž,
    - když se prohlížeč po přihlášení nevrátí do aplikace, použij **PŘIHLÁSIT KÓDEM** – aplikace ukáže jednorázový kód k potvrzení v prohlížeči.
 
-Okno **ÚČET** jde otevřít kdykoli z hlavičky aplikace (jiný účet, odhlášení).
+Okno **ÚČET** jde otevřít kdykoli z hlavičky aplikace (jiný účet, odhlášení). Kdo chce jen lokální režim bez účtu, okno zavře a v hlavičce přepne AI (viz Lokální režim).
 
 > Windows může u nepodepsané `.exe` zobrazit SmartScreen „Systém Windows ochránil váš počítač“. Pokračuj přes **Další informace → Přesto spustit**.
 
@@ -28,7 +28,7 @@ py -m pip install -r requirements.txt
 py run.py
 ```
 
-Kiro CLI i přihlášení vyřeší stejné okno **ÚČET**.
+Závislosti nainstaluje i `.\scripts\install.ps1`. Kiro CLI a přihlášení vyřeší stejné okno **ÚČET**.
 
 ### Sestavení `.exe`
 
@@ -48,8 +48,8 @@ Kiro nenabízí veřejné API pro přístup k modelům. API klíč (`KIRO_API_KE
 ## 💻 Lokální (offline) režim
 
 1. V hlavičce přepni **AI:** na **Lokální (offline)**.
-2. Otevře se okno **MODELY**: stáhni runtime **llama.cpp** (asi 40 MB) a model. Obojí je v `codefender/local/manifest.json` připnuté na konkrétní verzi a před použitím se ověří SHA-256. Přerušené stahování příště naváže.
-3. **POUŽÍT** – aplikace spustí `llama-server` a model načte do grafiky (Vulkan), při chybě na procesor.
+2. Při prvním použití se otevře okno **MODELY**: stáhni runtime **llama.cpp** (asi 40 MB) a model. Obojí je v `codefender/local/manifest.json` připnuté na konkrétní verzi a před použitím se ověří SHA-256. Přerušené stahování příště naváže.
+3. **POUŽÍT** – aplikace spustí `llama-server` a model načte do grafiky (Vulkan), při chybě na procesor. První načtení nového modelu může trvat až minutu.
 
 Od té chvíle analýza nepotřebuje internet ani účet. Server se spouští s aplikací (nebo přepnutím AI) a končí s ní.
 
@@ -59,7 +59,7 @@ Od té chvíle analýza nepotřebuje internet ani účet. Server se spouští s 
 | Qwen3.5 9B (Q4_K_M) – nejpřesnější | 5,3 GB | grafika s 8 GB a víc |
 | Qwen3.5 2B (Q4_K_M) | 1,2 GB | slabší počítače |
 
-Všechny modely mají licenci Apache 2.0. V nabídce jsou jen modely ověřené na testovacích souborech; jiný model GGUF jde přidat tlačítkem **IMPORTOVAT .GGUF** (bez záruky, že zvládne výstup podle JSON schématu). Data leží v `%LOCALAPPDATA%\CODEfender\local`.
+Všechny modely mají licenci Apache 2.0. Na testovacích souborech jsou ověřené Qwen3.5 4B a 9B, 2B zatím ne. Jiný model GGUF jde přidat tlačítkem **IMPORTOVAT .GGUF**, bez záruky, že zvládne výstup podle JSON schématu. Data leží v `%LOCALAPPDATA%\CODEfender\local`.
 
 **Jak lokální režim analyzuje:** ručně psané statické signatury najdou kandidáty → model je s výtahem ze znalostní báze (`vulnerabilities-db.md` + `agent-vulnerabilities-db.md`) potvrdí nebo zamítne a doplní další nálezy → nález, který doslovně necituje kód, se zahodí → report složí aplikace přesně podle `output-format.md`. Navazující zprávy fungují stejně jako u Kira: číslo nálezu = vysvětlení, `ano` = opravený soubor.
 
@@ -72,7 +72,7 @@ Všechny modely mají licenci Apache 2.0. V nabídce jsou jen modely ověřené 
 - **Kiro CLI** – jen pro režim Kiro, nainstaluje ho aplikace
 - **Lokální režim** – volitelný; 1,2–5,3 GB na disku podle modelu, doporučená grafika s podporou Vulkan (jinak běží na procesoru)
 - **Python 3.11+** – jen pro běh ze zdrojáků a sestavení `.exe`
-- **SAST nástroje** (bandit, semgrep, eslint, cppcheck) – volitelné; agent je použije, když jsou nainstalované, do `.exe` se nepřibalují
+- **SAST nástroje** – volitelné, jen pro režim Kiro: bandit a semgrep nainstaluje `requirements.txt`, cppcheck a flawfinder je potřeba doinstalovat ručně; do `.exe` se nepřibalují (podrobnosti v `.kiro/steering/tech.md`)
 
 ---
 
@@ -97,7 +97,7 @@ Kiro CLI agent (kiro-cli acp --agent codefender)
     ↓ komunikace přes JSON-RPC 2.0
 LLM model přes Kiro (Claude, GPT…)
     ↓ volá tools
-SAST nástroje (bandit, semgrep, eslint, cppcheck)
+SAST nástroje (bandit, semgrep, cppcheck, flawfinder)
 ```
 
 V lokálním režimu místo Kiro CLI běží `llama-server` (llama.cpp) s modelem GGUF jen na `127.0.0.1`, s náhodným API klíčem.
@@ -117,18 +117,17 @@ Když Kiro najde slabinu, která ve znalostní bázi chybí, přidá na konec od
 
 ## 🧪 Testování
 
-Projekt obsahuje testovací soubory pro ověření funkčnosti:
+V `codefender/test_cases/` je 8 souborů s úmyslně vloženými chybami (`vulnerable/`) a 8 bezpečných protějšků (`clean/`) pro kontrolu falešných poplachů:
 
-**Zranitelné kódy** (agent by měl najít chyby):
-- `codefender/test_cases/vulnerable/python/sql_injection_01.py`
-- `codefender/test_cases/vulnerable/php/xss_01.php`
-- `codefender/test_cases/vulnerable/javascript/nosql_injection_01.js`
-- `codefender/test_cases/vulnerable/cpp/buffer_overflow_01.cpp`
+| Jazyk | Zranitelné | Bezpečné |
+|-------|------------|----------|
+| Python | `sql_injection_01.py`, `command_injection_01.py` | `secure_db_01.py`, `secure_subprocess_01.py` |
+| PHP | `sql_injection_01.php`, `xss_01.php` | `secure_db_01.php`, `secure_output_01.php` |
+| JavaScript | `nosql_injection_01.js`, `xss_01.js` | `secure_api_01.js`, `secure_dom_01.js` |
+| C++ | `buffer_overflow_01.cpp` | `secure_string_01.cpp` |
+| SQL | `sql_injection_01.sql` | `secure_queries_01.sql` |
 
-**Bezpečné kódy** (kontrola false positive):
-- `codefender/test_cases/clean/python/secure_db_01.py`
-- `codefender/test_cases/clean/php/secure_output_01.php`
-- `codefender/test_cases/clean/javascript/secure_dom_01.js`
+Lokální režim je na nich ověřený s modely Qwen3.5 4B i 9B: u všech 8 zranitelných souborů hlásil nálezy, u 8 bezpečných žádný falešný poplach.
 
 ---
 
@@ -175,8 +174,9 @@ Edituj soubory v `.kiro/steering/`:
 - Změň tón komunikace → `behaviour-persona.md`
 - Přidej nový typ zranitelnosti → `vulnerabilities-db.md`
 - Uprav formát výstupu → `output-format.md`
+- Nové slabiny od agenta zapisuje aplikace do `agent-vulnerabilities-db.md`; po kontrole je ručně přesuň do `vulnerabilities-db.md`
 
-V `.exe` verzi se pravidla kopírují do `%LOCALAPPDATA%\CODEfender\workspace\.kiro` – trvalé změny dělej v repozitáři a aplikaci znovu sestav.
+V `.exe` verzi se pravidla kopírují do `%LOCALAPPDATA%\CODEfender\workspace\.kiro` – trvalé změny dělej v repozitáři a aplikaci znovu sestav. Výjimkou je `agent-vulnerabilities-db.md`: existující kopie se při aktualizaci nepřepisuje, aby nezmizely zapsané slabiny.
 
 ### Ruční instalace Kiro CLI (záložní cesta)
 ```powershell
@@ -235,12 +235,12 @@ CODEfender/
 │   ├── crt_overlay.py        # CRT efekty
 │   └── test_cases/           # Testovací soubory
 ├── docs/                     # Dokumentace
-├── scripts/                  # Instalace, spuštění, sestavení .exe
+├── scripts/                  # Instalace závislostí, sestavení .exe
+├── LICENSE                   # Licence MIT
 ├── codefender.spec           # PyInstaller konfigurace .exe
 ├── run.py                    # Spouštěč
 ├── requirements.txt          # Python závislosti
-├── requirements-build.txt    # Nástroje pro sestavení .exe
-└── package.json              # Node.js závislosti
+└── requirements-build.txt    # Nástroje pro sestavení .exe
 ```
 
 ---

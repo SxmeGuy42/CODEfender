@@ -15,7 +15,7 @@ inclusion: always
 
 #### **Agent (jádro analýzy)**
 
-* **Kiro agent** – samotnou analýzu provádí Kiro, ne knihovna třetí strany. Žádný vlastní orchestrační kód (LangChain/LangGraph) ani API klíče od Anthropic/OpenAI se nepoužívají.
+* **Kiro agent** – v režimu Kiro provádí analýzu Kiro, ne knihovna třetí strany (lokální režim viz níže). Žádný vlastní orchestrační kód (LangChain/LangGraph) ani API klíče od Anthropic/OpenAI se nepoužívají.
 * **`kiro-cli acp`** – Kiro běží jako ACP agent (Agent Client Protocol) spuštěný jako podproces. Komunikace probíhá přes JSON-RPC 2.0 na stdin/stdout.
 * **`.kiro/agents/codefender.json`** – definice custom agenta `codefender`: povolené nástroje, permissions a odkaz na steering files. Aplikace spouští `kiro-cli acp --agent codefender`.
 * **Steering files v `.kiro/steering/`** – řídí chování agenta (postup, znalostní báze, formát výstupu, persona). Agent je načítá automaticky při startu session.
@@ -25,7 +25,7 @@ inclusion: always
 #### **Desktopové rozhraní (frontend)**
 
 * **PySide6 (Qt 6)** – nativní desktopová aplikace, žádný webový server ani prohlížeč.
-* **`codefender/app.py`** – vstupní bod GUI: chatovací okno, vstup textu, vložení souboru, výběr modelu, přizpůsobení vzhledu.
+* **`codefender/app.py`** – vstupní bod GUI: chatovací okno, vstup textu, vložení souboru, volba AI a modelu, přizpůsobení vzhledu.
 * **`codefender/crt_overlay.py`** – překryvný widget nad chatem: vignette (radial gradient) + scan-line efekt kopírující tvar CRT přes clip path.
 * **`codefender/ui_theme.py`** – 4 barevné palety (Fosforová zelená / Amber / Ledová modrá / Vintage bílá), `build_qss()` / `build_chat_css()` skládají QSS pro aktuální paletu a velikost fontu (10-22 px).
 * **`QTextBrowser.setMarkdown()`** – renderování reportů včetně tabulek nálezů podle `output-format.md`.
@@ -34,6 +34,7 @@ inclusion: always
 * **Práce s reportem** – tlačítka `KOPÍROVAT` (poslední odpověď do schránky) a `EXPORT` (celá konverzace do `.txt`/`.md`).
 * **Drag & drop** – přetažením souboru/složky do okna se přílohy načtou.
 * **Okno ÚČET** (`codefender/account_dialog.py` + `codefender/kiro_setup.py`) – instalace Kiro CLI (oficiální MSI ověřené SHA-256) a přihlášení přes `kiro-cli login` bez terminálu.
+* **Okno MODELY** (`codefender/local_dialog.py` + `codefender/local/runtime.py`) – stažení runtime llama.cpp a modelů s ověřením SHA-256, import vlastního `.gguf`, volba grafika/CPU.
 * **Ikona** – kreslená kódem v `codefender/app_icon.py`, pro `.exe` ji `scripts/build_assets.py` převede na `.ico` (Pillow).
 * Aplikace se spouští jako `CODEfender.exe` (PyInstaller, `scripts/build-exe.ps1`), ze zdrojáků příkazem `py run.py`.
 
@@ -43,7 +44,7 @@ inclusion: always
 
 * **AI volí uživatel v hlavičce aplikace:** `Kiro (cloud)` nebo `Lokální (offline)`. Společné rozhraní je v `codefender/backend.py`.
 * Model **volí uživatel v aplikaci** z rozbalovacího seznamu; u Kira se seznam načítá dynamicky z ACP session.
-* Přepnutí modelu se u Kira provádí ACP metodou `session/set_model` – bez zásahu do kódu nebo konfigurace.
+* Přepnutí modelu se u Kira provádí ACP metodou `session/set_config_option` (starší kiro-cli `session/set_model`) – bez zásahu do kódu nebo konfigurace. V lokálním režimu přepnutí modelu znovu spustí `llama-server`.
 * Přístup k modelům zajišťuje Kiro (přihlášení přes `kiro-cli`), aplikace nespravuje žádné API klíče. Kiro nemá veřejné API pro modely, proto je `kiro-cli` nutnou součástí i v `.exe` verzi.
 
 
@@ -60,35 +61,37 @@ inclusion: always
 
 #### **Statická analýza (SAST nástroje) podle jazyka**
 
-|**JAZYK**|**NÁSTROJ**|
-|-|-|
-|Python|Bandit, Safety CLI (kontrola závislostí)|
-|PHP|PHP\_CodeSniffer + phpcs-security-audit|
-|JavaScript/TypeScript|ESLint + eslint-plugin-security, eslint-plugin-no-secrets|
-|C/C++|Cppcheck, Flawfinder|
-|Víceúčelové (všechny jazyky)|Semgrep|
+|**JAZYK**|**NÁSTROJ**|**INSTALACE**|
+|-|-|-|
+|Python|Bandit|`requirements.txt`|
+|C/C++|Cppcheck, Flawfinder|ručně (Flawfinder přes pip)|
+|Víceúčelové (všechny jazyky)|Semgrep|`requirements.txt`|
 
 
 
-* Node.js + npm jsou nutné pro běh ESLint toolchainu (JavaScript analýza).
-* Nástroje spouští agent přes `shell` nad dočasně uloženým analyzovaným souborem; jejich výstup (JSON/text) agent interpretuje v kontextu celého kódu.
-* Povolené shell příkazy jsou omezené whitelistem v `permissions` agenta – jiné příkazy jsou blokované.
+* SAST nástroje používá jen agent Kiro, lokální režim má vlastní statické signatury.
+* Agent smí spustit jen příkazy z `toolsSettings.execute_bash.allowedCommands` v `.kiro/agents/codefender.json` (`bandit`, `semgrep`, `cppcheck`, `flawfinder`), ostatní jsou blokované.
+* Aplikace posílá agentovi analyzovaný kód jako text a dočasný soubor nevytváří (s kiro-cli 2.16.2 ani cestu k souboru). Výstup nástrojů (JSON/text) agent interpretuje v kontextu celého kódu.
 
 
 
 #### **Instalace závislostí (orientační)**
 
-```bash
-# Kiro CLI (Windows 11, PowerShell) – poskytuje agenta
+```powershell
+# Vše pro běh ze zdrojáků najednou (Python balíčky, kontrola kiro-cli)
+.\scripts\install.ps1
+
+# Kiro CLI – v aplikaci ho nainstaluje okno ÚČET, ručně:
 irm 'https://cli.kiro.dev/install.ps1' | iex
 
-# Python závislosti (GUI + SAST nástroje)
-pip install PySide6 bandit semgrep
+# Python závislosti (GUI + SAST nástroje Bandit a Semgrep)
+py -m pip install -r requirements.txt
 
-# ESLint toolchain pro JavaScript/TypeScript
-npm install --save-dev eslint eslint-plugin-security eslint-plugin-no-secrets
+# Sestavení .exe (PyInstaller, Pillow)
+py -m pip install -r requirements-build.txt
 
-# Cppcheck a Flawfinder instalovat jako systémový balíček nebo přes správce balíčků
+# Cppcheck instalovat ručně, Flawfinder přes pip
+# Lokální režim: runtime llama.cpp a modely stáhne aplikace v okně MODELY
 ```
 
 
@@ -97,7 +100,7 @@ npm install --save-dev eslint eslint-plugin-security eslint-plugin-no-secrets
 
 * **`codefender/test_cases/vulnerable/`** – kódy s úmyslně vloženými chybami.
 * **`codefender/test_cases/clean/`** – kódy bez chyb, pro ověření míry falešných poplachů.
-* Výstupy testování se generují dočasně (skripty `_diag_*.py` → `_*_out.txt` v root), ne do trvalé složky.
+* Výstupy testování se do repozitáře neukládají.
 
 
 

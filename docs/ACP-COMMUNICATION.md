@@ -1,6 +1,6 @@
 # 🔄 Propojení CODEfender GUI s Kiro CLI
 
-Stručné vysvětlení, jak aplikace komunikuje s Kiro agentem.
+Stručné vysvětlení, jak aplikace komunikuje s Kiro agentem (AI: Kiro). Lokální režim ACP nepoužívá, s `llama-server` mluví přes HTTP na `127.0.0.1` (viz [PROJECT-STRUCTURE.md](PROJECT-STRUCTURE.md)).
 
 ---
 
@@ -42,7 +42,7 @@ Kiro vrátí:
 - Seznam dostupných modelů → naplní dropdown v GUI
 
 ### 4. Odeslání kódu
-Uživatel vloží kód → aplikace pošle JSON zprávu:
+Uživatel vloží kód → `KiroBackend` (`codefender/backend.py`) sestaví prompt a aplikace pošle JSON zprávu:
 ```json
 {
   "method": "session/prompt",
@@ -60,25 +60,28 @@ Kiro posílá report po malých kouscích (chunks):
 {"type": "agent_message_chunk", "text": "🔴 Kritická ➟ [1]\n"}
 {"type": "turn_end", "stopReason": "end_turn"}
 ```
-Každý chunk se hned zobrazí v chatu.
+Každý chunk se hned zobrazí v chatu. Výjimkou je blok ` ```codefender-kb ` s návrhem nové slabiny: aplikace ho skryje (i rozepsaný) a zpracuje až po konci tahu (krok 7).
 
 ### 6. Tool calls (pokud agent potřebuje SAST nástroj)
 Agent: "Chci spustit `bandit`"
 - Whitelist v `.kiro/agents/codefender.json` → automaticky povoleno
 - Ostatní příkazy → zobrazí se dialog uživateli
 
+### 7. Návrh nové slabiny
+Agent sám do souborů nezapisuje. Slabinu, která ve znalostní bázi chybí, pošle jako JSON v bloku ` ```codefender-kb ` na konci odpovědi. Aplikace návrh ověří (`codefender/knowledge.py`: jazyk, CWE, délky, duplicity v obou databázích), zeptá se uživatele a po potvrzení ho zapíše do `agent-vulnerabilities-db.md`.
+
 ---
 
 ## Bezpečnost
 
 **Co je zakázáno:**
-- Zápis do souborů (`fs/write_text_file`)
+- Zápis do souborů (`fs/write_text_file`); do `agent-vulnerabilities-db.md` zapisuje aplikace, ne agent
 - Přístup k terminálu
 - Destruktivní příkazy (`rm`, `git push`, `curl`)
 
 **Co je povoleno:**
 - Čtení souborů z workspace
-- SAST nástroje: `bandit`, `semgrep`, `cppcheck`, `eslint`
+- SAST nástroje z allowlistu: `bandit`, `semgrep`, `cppcheck`, `flawfinder`
 
 ---
 
@@ -125,6 +128,8 @@ Po přihlášení se spustí nový proces `kiro-cli acp`, aby si načetl nové p
 | Soubor | Účel |
 |--------|------|
 | `codefender/acp_client.py` | Komunikace s Kiro CLI |
+| `codefender/backend.py` | `KiroBackend`: sestavení promptu, obal nad `AcpClient` |
+| `codefender/knowledge.py` | Ověření a zápis návrhů nových slabin (bloky `codefender-kb`) |
 | `codefender/kiro_setup.py` | Instalace, přihlášení a odhlášení Kiro CLI |
 | `codefender/account_dialog.py` | Okno ÚČET |
 | `.kiro/agents/codefender.json` | Konfigurace agenta (nástroje, permissions) |

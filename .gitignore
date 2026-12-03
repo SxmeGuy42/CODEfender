@@ -1,8 +1,8 @@
 # CODEfender - Git Ignore
 
 # Environment variables (NIKDY necommitovat!)
-# Aplikace už API klíče nepoužívá (inference jde přes přihlášené kiro-cli),
-# pravidlo zůstává jako pojistka.
+# Aplikace API klíče neukládá (Kiro jde přes přihlášené kiro-cli, lokální model
+# dostává náhodný klíč na jedno spuštění), pravidlo zůstává jako pojistka.
 .env
 
 # Python
@@ -40,17 +40,7 @@ env/
 *.swo
 *~
 
-# Node.js
-node_modules/
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-package-lock.json
-yarn.lock
-
-# Test Results & Logs
-results/*.csv
-results/*.json
+# Logs
 *.log
 
 # POZOR: .kiro/ se commituje – obsahuje steering files a definici agenta,
